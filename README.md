@@ -22,7 +22,7 @@
 |---|---|---|
 | OS | Windows 10 21H1（ビルド 19043）以降、64bit | Windows 11、64bit |
 | CPU | x64（SSE2 対応） | 4コア以上 |
-| GPU | DirectX 11 対応 | DirectX 12 対応。最近の内蔵 GPU でも可 |
+| GPU | DirectX 11 対応（性能の下限は未確認） | Intel Arc 内蔵 GPU（Core Ultra 9 185H）と同等以上 |
 | メモリ | 8GB | 16GB |
 | 空き容量 | 200MB | 同左 |
 | その他 | インターネット接続、ホイール付きマウス、日本語フォント（Windows 標準の游ゴシックなど） | 同左 |
@@ -32,7 +32,7 @@
 | 動作を確認した環境 | 描画 API | fps（1600×900） |
 |---|---|---|
 | NVIDIA GeForce RTX 4060 Laptop | DirectX 12 / 11 | 約230 / 約310 |
-| Intel Arc（CPU 内蔵） | DirectX 12 / 11 | 約130 / 約155 |
+| Intel Arc（Core Ultra 9 185H 内蔵） | DirectX 12 / 11 | 約130 / 約155 |
 
 どちらも Windows 11 Pro、Core Ultra 9 185H、メモリ 64GB の同じ PC です。アプリのメモリ使用量は約1.1〜1.6GBでした。Windows 10 とほかの PC では未確認です。
 
