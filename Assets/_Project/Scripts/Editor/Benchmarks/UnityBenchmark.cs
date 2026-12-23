@@ -3,6 +3,7 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
+using XmasNostr.View.Benchmarks;
 using XmasNostr.View.Karateka;
 
 namespace XmasNostr.Editor.Benchmarks;
@@ -18,11 +19,7 @@ public static class UnityBenchmark
         Log($"# Unity {Application.unityVersion} / {CompilationPipeline.codeOptimization}");
         CoreBenchmark.Run(File.ReadAllText("Assets/_Project/Tests/EditMode/sample-events.json"), Log);
 
-        var model = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Generated/Karateka.prefab"));
-        var poser = new KaratekaPoser(model.GetComponent<KaratekaRig>());
-        var time = 0f;
-        CoreBenchmark.Measure("空手家の姿勢（1フレーム分）", Log, () => poser.Apply(0.5f, time += 0.013f, 5, time * 3));
-        Object.DestroyImmediate(model);
+        BenchmarkDriver.MeasurePose(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Generated/Karateka.prefab").GetComponent<KaratekaRig>(), Log);
 
         Directory.CreateDirectory("TestResults");
         File.WriteAllText("TestResults/benchmark.txt", report.ToString());

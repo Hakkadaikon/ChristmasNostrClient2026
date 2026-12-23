@@ -156,6 +156,9 @@ C# 14 で書いています（各 asmdef の横の `csc.rsp` と、Visual Studio
 
 速さは Unity のメニュー Tools > クリスマスNostr > 速さを測る で計測でき、結果は `TestResults/benchmark.txt` に出ます。
 
+普段のビルドは Mono です。Tools > クリスマスNostr > Windows版をビルド（IL2CPP）で、C++ に変換した AOT 版を `Build/ChristmasNostrClient2026-IL2CPP/` に作れます。
+Unity の Windows Build Support (IL2CPP) と、Visual Studio の C++ コンパイラが必要です。
+
 ## 接続先
 
 `wss://yabu.me` と `wss://relay-jp.nostr.wirednet.jp`。変更は `NostrTimelineService.DefaultRelays`。

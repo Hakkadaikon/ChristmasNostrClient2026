@@ -5,7 +5,7 @@ using System.Text.Json;
 using XmasNostr.Model.Nostr;
 using XmasNostr.ViewModel;
 
-namespace XmasNostr.Editor.Benchmarks;
+namespace XmasNostr.View.Benchmarks;
 
 /// <summary>受信から表示までの純C#部分の速さ。Unity なしでも動くよう UnityEngine を使わない。</summary>
 public static class CoreBenchmark

@@ -14,7 +14,7 @@ public static class ProjectSetup
     public const string ExeName = "ChristmasNostrClient2026";
     public const string Version = "1.0.0";
 
-    public static void Apply()
+    public static void Apply(ScriptingImplementation backend = ScriptingImplementation.Mono2x)
     {
         PlayerSettings.companyName = "XmasNostr";
         PlayerSettings.productName = Title;
@@ -25,10 +25,10 @@ public static class ProjectSetup
         PlayerSettings.defaultScreenHeight = 900;
         PlayerSettings.resizableWindow = true;
         PlayerSettings.colorSpace = ColorSpace.Linear;
-        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, backend);
         PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Standard);
         // リフレクションを使うライブラリ（VContainer / MessagePipe）が削られないようにする
-        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Disabled);
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, backend == ScriptingImplementation.IL2CPP ? ManagedStrippingLevel.Minimal : ManagedStrippingLevel.Disabled); // IL2CPP は無効にできない
         IncludeShaders("TextMeshPro/Mobile/Distance Field", "TextMeshPro/Distance Field", "TextMeshPro/Mobile/Bitmap", "TextMeshPro/Bitmap", "TextMeshPro/Sprite");
         AssetDatabase.SaveAssets();
     }
@@ -52,27 +52,36 @@ public static class ProjectSetup
 
 public static class BuildScript
 {
-    static string Output => Path.GetFullPath($"Build/{ProjectSetup.ExeName}");
-
     [MenuItem("Tools/クリスマスNostr/Windows版をビルド")]
-    public static void BuildWindows()
+    public static void BuildWindows() => Build(ScriptingImplementation.Mono2x, ProjectSetup.ExeName);
+
+    /// <summary>C# を C++ に変換してネイティブにする AOT 版。Unity の Windows Build Support (IL2CPP) と C++ コンパイラが要る。</summary>
+    [MenuItem("Tools/クリスマスNostr/Windows版をビルド（IL2CPP）")]
+    public static void BuildIl2Cpp()
     {
-        ProjectSetup.Apply();
+        try { Build(ScriptingImplementation.IL2CPP, ProjectSetup.ExeName + "-IL2CPP"); }
+        finally { ProjectSetup.Apply(); } // 普段の設定は Mono のままにする
+    }
+
+    static void Build(ScriptingImplementation backend, string folder)
+    {
+        var output = Path.GetFullPath($"Build/{folder}");
+        ProjectSetup.Apply(backend);
         if (!File.Exists(SceneBuilder.ScenePath)) SceneBuilder.Build();
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = new[] { SceneBuilder.ScenePath },
-            locationPathName = Path.Combine(Output, ProjectSetup.ExeName + ".exe"),
+            locationPathName = Path.Combine(output, ProjectSetup.ExeName + ".exe"),
             target = BuildTarget.StandaloneWindows64,
         });
-        Debug.Log($"[BuildScript] {report.summary.result} {report.summary.totalSize / 1024 / 1024}MB {report.summary.totalTime.TotalSeconds:F0}s errors={report.summary.totalErrors}");
+        Debug.Log($"[BuildScript] {report.summary.result} {backend} {report.summary.totalSize / 1024 / 1024}MB {report.summary.totalTime.TotalSeconds:F0}s errors={report.summary.totalErrors}");
         if (report.summary.result == BuildResult.Succeeded)
         {
-            File.Copy("THIRD-PARTY-NOTICES.txt", Path.Combine(Output, "THIRD-PARTY-NOTICES.txt"), true);
-            Directory.CreateDirectory(Path.Combine(Output, "Licenses"));
-            foreach (var file in Directory.GetFiles("Licenses")) File.Copy(file, Path.Combine(Output, "Licenses", Path.GetFileName(file)), true);
+            File.Copy("THIRD-PARTY-NOTICES.txt", Path.Combine(output, "THIRD-PARTY-NOTICES.txt"), true);
+            Directory.CreateDirectory(Path.Combine(output, "Licenses"));
+            foreach (var file in Directory.GetFiles("Licenses")) File.Copy(file, Path.Combine(output, "Licenses", Path.GetFileName(file)), true);
         }
-        else if (Application.isBatchMode) EditorApplication.Exit(1);
+        else throw new BuildFailedException($"{backend} のビルドに失敗しました"); // 例外なら設定を戻してから終わり、バッチ実行では終了コードが 1 になる
     }
 
     /// <summary>空手家のモデルとシーンの生成からビルドまでを1回の起動で行う。</summary>
