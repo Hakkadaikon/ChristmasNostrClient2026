@@ -19,6 +19,11 @@
   Microsoft.Extensions.* / Microsoft.Bcl.TimeProvider / System.Threading.Channels
   https://github.com/dotnet/runtime
 
+■ Liberation Sans (SIL Open Font License 1.1)
+  Digitized data copyright (c) 2010 Google Corporation / Copyright (c) 2012 Red Hat, Inc.
+  TextMesh Pro 付属の既定フォント。全文は Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt
+  https://github.com/liberationfonts/liberation-fonts
+
 ■ MakeHuman / MPFB2 の人体メッシュ・骨格・体型データ (CC0 1.0 Universal)
   空手家モデルの素体として加工して使用。取得元コミット 30c159e4632ce72a6c0c6ec9650987cf432608cc
   https://github.com/makehumancommunity/mpfb2
