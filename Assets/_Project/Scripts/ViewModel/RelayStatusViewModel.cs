@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using R3;
 using XmasNostr.Model.Nostr;
 using ZLinq;
@@ -15,12 +14,9 @@ public sealed class RelayStatusViewModel : IDisposable
 
     public RelayStatusViewModel(INostrTimelineService service)
     {
-        var context = SynchronizationContext.Current;
-        Relays = service.Relays.AsValueEnumerable().Select(x =>
-        {
-            var state = context is not null ? x.State.ObserveOn(context) : x.State;
-            return new Relay(PostViewModel.ShortRelayName(x.Uri.Host), state.ToReadOnlyReactiveProperty(x.State.CurrentValue).AddTo(disposables));
-        }).ToArray();
+        Relays = service.Relays.AsValueEnumerable().Select(x => new Relay(
+            PostViewModel.ShortRelayName(x.Uri.Host),
+            x.State.ObserveOnCurrentContext().ToReadOnlyReactiveProperty(x.State.CurrentValue).AddTo(disposables))).ToArray();
     }
 
     public IReadOnlyList<Relay> Relays { get; }

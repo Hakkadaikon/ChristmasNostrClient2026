@@ -51,14 +51,15 @@ powershell -ExecutionPolicy Bypass -File Tools\unity-ci.ps1 -Step check    # 実
 - `UnityEngine.Object` の派生型には `is null` / `??` / `?.` を使わない。破棄済みの判定が効かなくなる。`== null` のままにする。
 - 受信スレッドや毎フレーム通る所では確保を避ける: `Span` / `stackalloc`、`ArrayPool`（必ず `finally` で返す）、`Utf8JsonReader`、`static` ラムダ + 状態引数（`Subscribe(this, static (x, self) => …)`）、`ref readonly`。
 - `Transform` の読み書きはネイティブとの往復で高い。計算は C# 側で済ませ、書き込みは1回にする。
-- 繰り返しはソースジェネレーターに任せる。リフレクションと実行時のコード生成は使わない（AOT で動かなくなる）。
+- 分岐は `switch` とパターン（型・プロパティ・リスト・タプル）で「形」を並べて書く。`if` の連なりを増やさない。ただし受信のたびに通る所では、外の変数を捕まえるラムダ（`Array.Exists(…, x => host…)` など）より `foreach` の方が速い。
+- 繰り返しはソースジェネレーターに任せる。JSON を読むなら `[JsonRecord]` を付けた partial record を書き、読める型を増やすときは `JsonField.TryRead` のオーバーロードを足す。リフレクションと実行時のコード生成は使わない（AOT で動かなくなる）。
 - コメントは「なぜ」を書く。コードを読めば分かることは書かない。
 - 速さを理由に変えるときは、前後を測る。メニュー「速さを測る」、または exe に `-benchmark 出力 -benchmark-input Assets/_Project/Tests/EditMode/sample-events.json`。差が出なければ、読みやすい方を選ぶ。
 
 ### 設定項目を増やす
 
 1. `AppSettings` の**末尾**に `[Setting(下限, 上限)] public float Name { get; set; } = 初期値;` を足す。
-2. `SettingsViewModel` に `Name`、`NameMin`、`NameMax` と、読み込み・保存が自動で生える。
+2. `SettingsViewModel` に 範囲（`Min` / `Max`）付きのプロパティ `Name` と、読み込み・保存が自動で生える。
 3. `SceneBuilder` にスライダー、`HudView` に `Bind` を足す。
 
 ジェネレーター（`Tools/Generators`）を直したら `Tools\Generators\build-generators.ps1` を実行し、できた DLL もコミットする。

@@ -20,10 +20,14 @@ public sealed class IdleMonitor(double now)
     {
         lock (gate)
         {
-            if (time - last < (pinged ? PingTimeout : IdleBeforePing)) return IdleAction.None;
-            if (pinged) return IdleAction.Disconnect;
-            (last, pinged) = (time, true);
-            return IdleAction.Ping;
+            var action = (pinged, time - last) switch
+            {
+                (false, < IdleBeforePing) or (true, < PingTimeout) => IdleAction.None,
+                (false, _) => IdleAction.Ping,
+                (true, _) => IdleAction.Disconnect,
+            };
+            if (action is IdleAction.Ping) (last, pinged) = (time, true);
+            return action;
         }
     }
 }

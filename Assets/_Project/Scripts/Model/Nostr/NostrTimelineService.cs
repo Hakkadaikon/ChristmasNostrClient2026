@@ -91,7 +91,7 @@ public sealed class NostrTimelineService(ILogger<NostrTimelineService> logger) :
     {
         bool known;
         lock (gate) known = seen.Contains(ev.Id);
-        if (ev.Kind == 0 && (known || !profileQueue.IsKnown(ev.PubKey))) return;
+        if (ev.Kind is 0 && (known || !profileQueue.IsKnown(ev.PubKey))) return;
 
         if (!known)
         {
@@ -112,15 +112,17 @@ public sealed class NostrTimelineService(ILogger<NostrTimelineService> logger) :
                 seenOrder.Enqueue(ev.Id);
                 if (seenOrder.Count > MaxSeen) seen.Remove(seenOrder.Dequeue());
             }
-            if (ev.Kind == 0)
+            switch (ev.Kind)
             {
-                if (duplicate || !Profile.TryParse(ev, out var profile)) return;
-                profileQueue.Answered(ev.PubKey);
-                profiles.OnNext(profile);
-                return;
+                case 0 when !duplicate && Profile.TryParse(ev, out var profile):
+                    profileQueue.Answered(ev.PubKey);
+                    profiles.OnNext(profile);
+                    break;
+                case not 0:
+                    profileQueue.Add(ev.PubKey);
+                    notes.OnNext(new(ev, host, duplicate));
+                    break;
             }
-            profileQueue.Add(ev.PubKey);
-            notes.OnNext(new ReceivedNote(ev, host, duplicate));
         }
     }
 

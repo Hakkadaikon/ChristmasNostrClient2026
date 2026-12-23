@@ -51,6 +51,13 @@ public class ProfileTests
         Assert.That((odd.Name, odd.PictureUrl), Is.EqualTo(((string)null, (string)null)));
     }
 
+    [Test]
+    public void 知らない項目は入れ子ごと読み飛ばし_同じ項目は後のものを使う()
+    {
+        Assert.That(Parse("""{"x":{"name":["z"]},"name":"a","name":"b","y":[{"name":"z"}]}""").Name, Is.EqualTo("b"));
+        Assert.That(Parse("""{"name":"a","name":{"name":"z"}}""").Name, Is.Null, "後のものが文字列でなければ無いのと同じ");
+    }
+
     [TestCase("https://example.com/a.png", true)]
     [TestCase("  https://example.com/a.webp?x=1 ", true)]
     [TestCase("http://example.com/a.png", false)]

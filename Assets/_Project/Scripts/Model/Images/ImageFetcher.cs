@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,13 +37,17 @@ public sealed class ImageFetcher(HttpMessageHandler handler) : IDisposable
             for (var i = 0; i <= MaxRedirects; i++)
             {
                 using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
-                if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
+                switch (response)
                 {
-                    uri = new Uri(uri, location);
-                    if (!ImageUrl.IsAllowed(uri)) return null;
-                    continue;
+                    case { IsSuccessStatusCode: true }:
+                        return await ReadAsync(response.Content, limit.Token).ConfigureAwait(false);
+                    case { StatusCode: >= HttpStatusCode.Ambiguous and < HttpStatusCode.BadRequest, Headers.Location: { } location }:
+                        uri = new Uri(uri, location);
+                        if (!ImageUrl.IsAllowed(uri)) return null;
+                        break;
+                    default:
+                        return null;
                 }
-                return response.IsSuccessStatusCode ? await ReadAsync(response.Content, limit.Token).ConfigureAwait(false) : null;
             }
             return null;
         }

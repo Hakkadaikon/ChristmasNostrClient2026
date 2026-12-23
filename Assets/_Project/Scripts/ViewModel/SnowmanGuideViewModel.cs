@@ -44,14 +44,15 @@ public sealed class SnowmanGuideViewModel : IDisposable
 
     void OnBlownAway(PostBlownAway message)
     {
-        if (!explainedBlowAway)
+        switch (explainedBlowAway, message.TotalBlown)
         {
-            explainedBlowAway = true;
-            Interrupt("命中！投稿が吹き飛んだよ。左下の「投稿を戻す」でいつでも戻せるからね。");
-        }
-        else if (message.TotalBlown % 5 == 0)
-        {
-            Interrupt($"すごい！もう {message.TotalBlown} 件も吹き飛ばしてる！");
+            case (false, _):
+                explainedBlowAway = true;
+                Interrupt("命中！投稿が吹き飛んだよ。左下の「投稿を戻す」でいつでも戻せるからね。");
+                break;
+            case (_, var total) when total % 5 is 0:
+                Interrupt($"すごい！もう {total} 件も吹き飛ばしてる！");
+                break;
         }
     }
 

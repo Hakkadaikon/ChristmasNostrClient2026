@@ -1,3 +1,4 @@
+using System;
 using Cysharp.Text;
 using R3;
 using TMPro;
@@ -47,25 +48,28 @@ public sealed class HudView : MonoBehaviour
             restoreButton.gameObject.SetActive(x > 0);
             restoreLabel.SetTextFormat("投稿を戻す（{0}）", x);
         }).AddTo(this);
-        restoreButton.OnClickAsObservable().Subscribe(_ => timeline.RestoreCommand.Execute(Unit.Default)).AddTo(this);
+        OnClick(restoreButton, () => timeline.RestoreCommand.Execute(Unit.Default));
         timeline.IsAtTop.Subscribe(x => topButton.gameObject.SetActive(!x)).AddTo(this);
-        topButton.OnClickAsObservable().Subscribe(_ => timelineView.ScrollToTop()).AddTo(this);
+        OnClick(topButton, timelineView.ScrollToTop);
 
         settings.IsOpen.Subscribe(settingsPanel.SetActive).AddTo(this);
-        settingsButton.OnClickAsObservable().Subscribe(_ => settings.ToggleOpenCommand.Execute(Unit.Default)).AddTo(this);
-        closeButton.OnClickAsObservable().Subscribe(_ => settings.IsOpen.Value = false).AddTo(this);
-        resetButton.OnClickAsObservable().Subscribe(_ => karateka.ResetCommand.Execute(Unit.Default)).AddTo(this);
+        OnClick(settingsButton, () => settings.ToggleOpenCommand.Execute(Unit.Default));
+        OnClick(closeButton, () => settings.IsOpen.Value = false);
+        OnClick(resetButton, () => karateka.ResetCommand.Execute(Unit.Default));
 
-        Bind(punchSlider, punchValue, settings.PunchesPerSecond, SettingsViewModel.PunchesPerSecondMin, SettingsViewModel.PunchesPerSecondMax, "{0:F1} 本/秒", 1);
-        Bind(runSlider, runValue, settings.RunSpeed, SettingsViewModel.RunSpeedMin, SettingsViewModel.RunSpeedMax, "{0:F1} m/秒", 1);
-        Bind(snowSlider, snowValue, settings.SnowAmount, SettingsViewModel.SnowAmountMin, SettingsViewModel.SnowAmountMax, "{0:F0}%", 100);
-        Bind(sfxSlider, sfxValue, settings.SfxVolume, SettingsViewModel.SfxVolumeMin, SettingsViewModel.SfxVolumeMax, "{0:F0}%", 100);
+        Bind(punchSlider, punchValue, settings.PunchesPerSecond, "{0:F1} 本/秒");
+        Bind(runSlider, runValue, settings.RunSpeed, "{0:F1} m/秒");
+        Bind(snowSlider, snowValue, settings.SnowAmount, "{0:F0}%", 100);
+        Bind(sfxSlider, sfxValue, settings.SfxVolume, "{0:F0}%", 100);
     }
 
-    void Bind(Slider slider, TMP_Text label, ReactiveProperty<float> property, float min, float max, string format, float scale)
+    void OnClick(Button button, Action action) =>
+        button.OnClickAsObservable().Subscribe(action, static (_, run) => run()).AddTo(this);
+
+    void Bind(Slider slider, TMP_Text label, SettingProperty<float> property, string format, float scale = 1)
     {
-        slider.minValue = min;
-        slider.maxValue = max;
+        slider.minValue = property.Min;
+        slider.maxValue = property.Max;
         property.Subscribe(x =>
         {
             slider.SetValueWithoutNotify(x);

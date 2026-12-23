@@ -14,7 +14,22 @@ public sealed class SettingAttribute(double min, double max = double.PositiveInf
     public bool Frequent { get; init; }
 }
 
-/// <summary>設定クラスの [Setting] 項目から、ReactiveProperty と読み書きを生成する。</summary>
+/// <summary>partial record の引数の並びから、JSON オブジェクトを直接読む TryRead を生成する。</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct)]
+public sealed class JsonRecordAttribute : Attribute
+{
+    /// <summary>項目の不足や型違いを許し、その項目だけ既定値にする。付けなければ全体を捨てる。</summary>
+    public bool Optional { get; init; }
+}
+
+/// <summary>JSON での項目名。付けなければ snake_case。</summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class JsonNameAttribute(string name) : Attribute
+{
+    public string Name => name;
+}
+
+/// <summary>設定クラスの [Setting] 項目から、範囲付きのプロパティと読み書きを生成する。</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class GenerateSettingsAttribute(Type settings) : Attribute
 {

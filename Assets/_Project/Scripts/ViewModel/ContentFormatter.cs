@@ -6,6 +6,7 @@ namespace XmasNostr.ViewModel;
 public static class ContentFormatter
 {
     public const int MaxLength = 1200;
+    const string Scheme = "nostr:";
     const int IdLength = 6;
     const int MaxReferenceLength = 16;
 
@@ -21,7 +22,7 @@ public static class ContentFormatter
             var c = source[i];
             if (c is '\r' or '\n')
             {
-                i += c == '\r' && i + 1 < source.Length && source[i + 1] == '\n' ? 2 : 1;
+                i += source[i..] is ['\r', '\n', ..] ? 2 : 1;
                 if (++newLines <= 2) buffer[length++] = '\n';
                 continue;
             }
@@ -60,23 +61,21 @@ public static class ContentFormatter
         id = default;
         consumed = 0;
         isPerson = false;
-        if (!Skip(ref text, ref consumed, "nostr:")) return false;
-        if (Skip(ref text, ref consumed, "npub1") || Skip(ref text, ref consumed, "nprofile1")) isPerson = true;
-        else if (!Skip(ref text, ref consumed, "note1") && !Skip(ref text, ref consumed, "nevent1") && !Skip(ref text, ref consumed, "naddr1")) return false;
+        if (!text.StartsWith(Scheme)) return false;
+        var separator = text.IndexOf('1');
+        if (separator < 0) return false;
+        switch (text[Scheme.Length..separator])
+        {
+            case "npub" or "nprofile": isPerson = true; break;
+            case "note" or "nevent" or "naddr": break;
+            default: return false;
+        }
 
-        var length = 0;
-        while (length < text.Length && IsBech32(text[length])) length++;
-        if (length < IdLength) return false;
-        id = text[..IdLength];
-        consumed += length;
-        return true;
-    }
-
-    static bool Skip(ref ReadOnlySpan<char> text, ref int consumed, ReadOnlySpan<char> prefix)
-    {
-        if (!text.StartsWith(prefix)) return false;
-        text = text[prefix.Length..];
-        consumed += prefix.Length;
+        int start = separator + 1, end = start;
+        while (end < text.Length && IsBech32(text[end])) end++;
+        if (end - start < IdLength) return false;
+        id = text.Slice(start, IdLength);
+        consumed = end;
         return true;
     }
 

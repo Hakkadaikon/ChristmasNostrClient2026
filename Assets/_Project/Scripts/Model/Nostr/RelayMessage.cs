@@ -18,23 +18,24 @@ public readonly record struct RelayMessage(RelayMessageType Type, string Subscri
         try
         {
             var reader = new Utf8JsonReader(utf8);
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray) return false;
-            if (!reader.Read() || reader.TokenType != JsonTokenType.String) return false;
-            RelayMessageType type;
-            if (reader.ValueTextEquals("EVENT"u8)) type = RelayMessageType.Event;
-            else if (reader.ValueTextEquals("EOSE"u8)) type = RelayMessageType.Eose;
-            else if (reader.ValueTextEquals("CLOSED"u8)) type = RelayMessageType.Closed;
-            else if (reader.ValueTextEquals("NOTICE"u8)) type = RelayMessageType.Notice;
-            else return false;
-
-            if (!reader.Read() || reader.TokenType != JsonTokenType.String) return false;
+            if (!reader.Read() || reader.TokenType is not JsonTokenType.StartArray || !reader.Read()) return false;
+            RelayMessageType? known = reader.TokenType switch
+            {
+                not JsonTokenType.String => null,
+                _ when reader.ValueTextEquals("EVENT"u8) => RelayMessageType.Event,
+                _ when reader.ValueTextEquals("EOSE"u8) => RelayMessageType.Eose,
+                _ when reader.ValueTextEquals("CLOSED"u8) => RelayMessageType.Closed,
+                _ when reader.ValueTextEquals("NOTICE"u8) => RelayMessageType.Notice,
+                _ => null,
+            };
+            if (known is not { } type || !reader.Read() || reader.TokenType is not JsonTokenType.String) return false;
             var text = reader.GetString();
             NostrEvent ev = null;
-            if (type == RelayMessageType.Event && (!reader.Read() || !NostrEvent.TryRead(ref reader, out ev))) return false;
+            if (type is RelayMessageType.Event && (!reader.Read() || !NostrEvent.TryRead(ref reader, out ev))) return false;
 
             // 最後まで正しい JSON であることを確かめる
             while (reader.Read()) { }
-            message = type == RelayMessageType.Notice ? new(type, null, text, null) : new(type, text, null, ev);
+            message = type is RelayMessageType.Notice ? new(type, null, text, null) : new(type, text, null, ev);
             return true;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)

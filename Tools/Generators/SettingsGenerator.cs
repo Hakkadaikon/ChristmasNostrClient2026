@@ -11,7 +11,7 @@ namespace XmasNostr.Generators;
 
 /// <summary>
 /// [GenerateSettings(typeof(設定))] を付けた partial class に、[Setting] の付いた項目ごとの
-/// ReactiveProperty・範囲の定数・読み込み・書き出し・変更通知を生成する。
+/// 範囲付きのプロパティ・読み込み・書き出し・変更通知を生成する。
 /// </summary>
 [Generator]
 public sealed class SettingsGenerator : IIncrementalGenerator
@@ -29,7 +29,7 @@ public sealed class SettingsGenerator : IIncrementalGenerator
     static string Emit(INamedTypeSymbol target, AttributeData attribute)
     {
         if (attribute.ConstructorArguments[0].Value is not INamedTypeSymbol settings) return "";
-        List<(string Name, string Type, string Min, string? Max, bool Frequent)> items = [];
+        List<(string Name, string Type, string Min, string Max, bool Frequent)> items = [];
         foreach (var property in settings.GetMembers().OfType<IPropertySymbol>())
         {
             var setting = property.GetAttributes().FirstOrDefault(static x => x.AttributeClass?.Name == "SettingAttribute");
@@ -39,7 +39,7 @@ public sealed class SettingsGenerator : IIncrementalGenerator
                 property.Name,
                 property.Type.ToDisplayString(),
                 Literal(property.Type, (double)setting.ConstructorArguments[0].Value!),
-                double.IsPositiveInfinity(max) ? null : Literal(property.Type, max),
+                double.IsPositiveInfinity(max) ? property.Type.ToDisplayString() + ".MaxValue" : Literal(property.Type, max),
                 setting.NamedArguments.Any(static x => x is { Key: "Frequent", Value.Value: true })));
         }
 
@@ -52,14 +52,11 @@ public sealed class SettingsGenerator : IIncrementalGenerator
 
             partial class {{target.Name}}
             {
-            {{Lines(items, static x => $$"""
-                    public const {{x.Type}} {{x.Name}}Min = {{x.Min}};
-                {{(x.Max is null ? "" : $"    public const {x.Type} {x.Name}Max = {x.Max};\n")}}    public ReactiveProperty<{{x.Type}}> {{x.Name}} { get; private set; }
+            {{Lines(items, static x => $$"""    public SettingProperty<{{x.Type}}> {{x.Name}} { get; private set; }""")}}
 
-                """)}}
                 void Load({{type}} source)
                 {
-            {{Lines(items, static x => $"        {x.Name} = new({Clamp(x.Name, x.Max is not null)});")}}
+            {{Lines(items, static x => $"        {x.Name} = new(source.{x.Name}, {x.Min}, {x.Max});")}}
                 }
 
                 {{type}} Snapshot() => new()
@@ -82,10 +79,6 @@ public sealed class SettingsGenerator : IIncrementalGenerator
     }
 
     static string Lines<T>(IEnumerable<T> items, Func<T, string> line) => string.Join("\n", items.Select(line));
-
-    // 比較を「以上」で書くと、NaN は下限に落ちる
-    static string Clamp(string name, bool hasMax) =>
-        $"source.{name} >= {name}Min ? {(hasMax ? $"source.{name} <= {name}Max ? source.{name} : {name}Max" : $"source.{name}")} : {name}Min";
 
     // 購読時の現在値は変更ではない
     static string Changed(string name) => $"        {name}.Skip(1).AsUnitObservable(),";

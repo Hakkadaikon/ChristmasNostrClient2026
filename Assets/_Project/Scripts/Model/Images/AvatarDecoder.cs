@@ -17,7 +17,7 @@ public static class AvatarDecoder
         using var codec = SKCodec.Create(data);
         if (codec is null) return null;
         var full = codec.Info;
-        if (full.Width <= 0 || full.Height <= 0 || (long)full.Width * full.Height > MaxPixels) return null;
+        if (full is not { Width: > 0, Height: > 0 } || (long)full.Width * full.Height > MaxPixels) return null;
 
         // JPEG などは縮小しながら読める
         var wanted = Math.Min(1f, Size * 2f / Math.Min(full.Width, full.Height));

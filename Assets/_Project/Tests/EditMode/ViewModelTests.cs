@@ -196,6 +196,19 @@ public class ViewModelTests
         Assert.That(karate.PunchCount.CurrentValue, Is.EqualTo(1));
     }
 
+    [TestCase(float.NaN, 0f)]
+    [TestCase(-1f, 0f)]
+    [TestCase(5f, 5f)]
+    [TestCase(99f, 9f)]
+    [TestCase(float.PositiveInfinity, 9f)]
+    public void 範囲外の保存値は読み込み時に収める(float saved, float expected)
+    {
+        using var settings = new SettingsViewModel(new FakeStore { Saved = new AppSettings { RunSpeed = saved, TotalPunches = -3 } });
+        Assert.That(settings.RunSpeed.Value, Is.EqualTo(expected));
+        Assert.That((settings.RunSpeed.Min, settings.RunSpeed.Max), Is.EqualTo((0f, 9f)));
+        Assert.That(settings.TotalPunches.Value, Is.EqualTo(0));
+    }
+
     [Test]
     public void 設定はファイルに往復保存でき_壊れたファイルは初期値になる()
     {

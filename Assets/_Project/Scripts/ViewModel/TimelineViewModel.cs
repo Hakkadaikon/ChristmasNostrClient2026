@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using MessagePipe;
 using ObservableCollections;
 using R3;
@@ -30,10 +29,8 @@ public sealed class TimelineViewModel : IDisposable
         this.blownPublisher = blownPublisher;
         this.clock = clock;
 
-        var notes = SynchronizationContext.Current is { } context ? service.Notes.ObserveOn(context) : service.Notes;
-        notes.Subscribe(Receive).AddTo(disposables);
-        var profileUpdates = SynchronizationContext.Current is { } ui ? service.Profiles.ObserveOn(ui) : service.Profiles;
-        profileUpdates.Subscribe(ReceiveProfile).AddTo(disposables);
+        service.Notes.ObserveOnCurrentContext().Subscribe(Receive).AddTo(disposables);
+        service.Profiles.ObserveOnCurrentContext().Subscribe(ReceiveProfile).AddTo(disposables);
 
         RestoreCommand = blownCount.Select(x => x > 0).ToReactiveCommand<Unit>();
         RestoreCommand.Subscribe(this, static (_, self) => self.RestoreAll()).AddTo(disposables);
@@ -122,11 +119,8 @@ public sealed class TimelineViewModel : IDisposable
     }
 
     // 新しい順、同時刻はID順（NIP-01）
-    static int Compare(PostViewModel a, PostViewModel b)
-    {
-        var c = b.CreatedAtUnix.CompareTo(a.CreatedAtUnix);
-        return c != 0 ? c : string.CompareOrdinal(a.Id, b.Id);
-    }
+    static int Compare(PostViewModel a, PostViewModel b) =>
+        b.CreatedAtUnix.CompareTo(a.CreatedAtUnix) is not 0 and var order ? order : string.CompareOrdinal(a.Id, b.Id);
 
     void TrimOldest()
     {

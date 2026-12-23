@@ -12,7 +12,7 @@ public static class ImageUrl
 
     public static bool IsAllowed(Uri uri)
     {
-        if (uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length > 0 || uri.HostNameType != UriHostNameType.Dns) return false;
+        if (uri is not { Scheme: "https", UserInfo: "", HostNameType: UriHostNameType.Dns }) return false;
         var host = uri.Host.TrimEnd('.');
         if (!host.Contains('.')) return false;
         foreach (var suffix in LocalSuffixes)

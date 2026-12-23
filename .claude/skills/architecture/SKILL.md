@@ -53,6 +53,7 @@ View に条件分岐や計算が増えたら、ViewModel の純粋なクラス�
 | 属性 | 生成元 | 生成物 |
 |---|---|---|
 | `[GenerateSettings]` / `[Setting]` | `Tools/Generators/SettingsGenerator.cs` | 設定の ReactiveProperty、範囲、読み書き、変更通知 |
+| `[JsonRecord]` / `[JsonName]` | `Tools/Generators/JsonRecordGenerator.cs` | record の引数の並びから、JSON を直接読む `TryRead` |
 | `[SnakeCaseNames]` | `Tools/Generators/SnakeCaseNamesGenerator.cs` | enum とボーン名の対応 |
 | `[ZLoggerMessage]` / `[MemoryPackable]` | 各ライブラリ | ログ、シリアライザー |
 

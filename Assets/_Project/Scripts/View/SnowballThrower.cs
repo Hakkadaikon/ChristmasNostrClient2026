@@ -69,8 +69,11 @@ public sealed class SnowballThrower : MonoBehaviour
         {
             var c = hits[i].collider.GetComponentInParent<PostCard>();
             if (c != null && c.IsFlying) continue;
-            if (c != null && card == null) nearest = float.MaxValue;
-            if (c == null && card != null) continue;
+            switch (c != null, card != null)
+            {
+                case (true, false): nearest = float.MaxValue; break; // 初めての看板。手前にあった他のものは忘れる
+                case (false, true): continue;
+            }
             if (hits[i].distance >= nearest) continue;
             nearest = hits[i].distance;
             best = hits[i];

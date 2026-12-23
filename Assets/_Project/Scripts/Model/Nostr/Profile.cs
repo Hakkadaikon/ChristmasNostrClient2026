@@ -7,6 +7,10 @@ using XmasNostr.Model.Images;
 
 namespace XmasNostr.Model.Nostr;
 
+/// <summary>kind:0 の本文のうち使う項目。無いものや文字列でないものは null。</summary>
+[JsonRecord(Optional = true)]
+readonly partial record struct ProfileContent(string DisplayName, [JsonName("displayName")] string OldDisplayName, string Name, string Picture);
+
 /// <summary>kind:0 から表示に使う分だけ取り出したもの。Name と PictureUrl は無ければ null。</summary>
 public sealed record Profile(string PubKey, long CreatedAt, string Name, string PictureUrl)
 {
@@ -22,20 +26,11 @@ public sealed record Profile(string PubKey, long CreatedAt, string Name, string 
         try
         {
             var reader = new Utf8JsonReader(buffer.AsSpan(0, Encoding.UTF8.GetBytes(ev.Content, buffer)));
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return false;
-            string displayName = null, oldDisplayName = null, name = null, picture = null;
-            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
-            {
-                if (reader.ValueTextEquals("display_name"u8)) displayName = ReadText(ref reader);
-                else if (reader.ValueTextEquals("displayName"u8)) oldDisplayName = ReadText(ref reader);
-                else if (reader.ValueTextEquals("name"u8)) name = ReadText(ref reader);
-                else if (reader.ValueTextEquals("picture"u8)) picture = ReadText(ref reader);
-                else reader.Skip();
-            }
+            if (!reader.Read() || !ProfileContent.TryRead(ref reader, out var content)) return false;
             reader.Read(); // 後ろに余計なものがあれば JsonException になる
             profile = new Profile(ev.PubKey, ev.CreatedAt,
-                CleanName(displayName) ?? CleanName(oldDisplayName) ?? CleanName(name),
-                ImageUrl.TryParse(picture, out var uri) ? uri.OriginalString : null);
+                CleanName(content.DisplayName) ?? CleanName(content.OldDisplayName) ?? CleanName(content.Name),
+                ImageUrl.TryParse(content.Picture, out var uri) ? uri.OriginalString : null);
             return true;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
@@ -46,14 +41,6 @@ public sealed record Profile(string PubKey, long CreatedAt, string Name, string 
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
-    }
-
-    static string ReadText(ref Utf8JsonReader reader)
-    {
-        reader.Read();
-        if (reader.TokenType == JsonTokenType.String) return reader.GetString();
-        reader.Skip();
-        return null;
     }
 
     static string CleanName(ReadOnlySpan<char> raw)
