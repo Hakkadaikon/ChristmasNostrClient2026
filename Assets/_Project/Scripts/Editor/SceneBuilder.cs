@@ -852,6 +852,7 @@ public static class SceneBuilder
         var title = Rect("Title", go.transform, topLeft, topLeft, new Vector2(16, -10), new Vector2(500, 78));
         Panel(title, Navy).raycastTarget = false;
         Label("Name", title, ProjectSetup.Title, 25, Cream, TextAlignmentOptions.Left, new Vector2(18, -6), new Vector2(470, 36));
+        hud.versionLabel = Label("Version", title, "", 14, new Color(0.84f, 0.89f, 1), TextAlignmentOptions.Right, new Vector2(424, -8), new Vector2(66, 34));
         hud.relayLamps = new Image[2];
         hud.relayLabels = new TMP_Text[2];
         for (var i = 0; i < 2; i++)

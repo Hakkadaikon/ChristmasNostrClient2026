@@ -1,0 +1,21 @@
+<!-- Model / ViewModel を Unity と同じ .NET Standard 2.1 で、同梱する DLL を使ってコンパイルする -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CS8632;NU1701</NoWarn>
+    <Assets>$(MSBuildThisFileDirectory)..\..\..\Assets\</Assets>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Assets)_Project\Scripts\Model\**\*.cs" />
+    <Compile Include="$(Assets)_Project\Scripts\ViewModel\**\*.cs" Exclude="$(Assets)_Project\Scripts\ViewModel\IsExternalInit.cs" />
+    <Reference Include="$(Assets)Plugins\NuGet\*.dll" />
+    <Analyzer Include="$(Assets)Plugins\NuGet\Analyzers\*.dll" />
+    <Analyzer Include="$(Assets)Plugins\Generators\*.dll" />
+    <!-- Unity 本体と UPM が持っている分 -->
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="MessagePipe" />
+  </ItemGroup>
+</Project>

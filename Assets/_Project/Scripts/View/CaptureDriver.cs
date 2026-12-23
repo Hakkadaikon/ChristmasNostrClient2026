@@ -86,6 +86,8 @@ public sealed class CaptureDriver : MonoBehaviour
     {
         try
         {
+            var version = FindAnyObjectByType<HudView>().versionLabel.text;
+            Check("バージョンを表示", version == $"v{Application.version}", version);
             Check("両リレーに接続", await WaitAsync(() => relays.Relays.All(x => x.State.CurrentValue == RelayState.Connected), 15, ct),
                 string.Join(" / ", relays.Relays.Select(x => $"{x.Name}={x.State.CurrentValue}")));
             Check("投稿を受信", await WaitAsync(() => timeline.Posts.Count >= 30, 10, ct), $"{timeline.Posts.Count}件");

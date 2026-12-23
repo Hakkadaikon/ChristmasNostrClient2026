@@ -11,11 +11,14 @@
 /Tools/NuGet/bin/
 /Tools/Generators/obj/
 /Tools/Generators/bin/
+/Tools/CoreTests/**/obj/
+/Tools/CoreTests/**/bin/
 .vs/
 .idea/
 *.csproj
 !/Tools/NuGet/NuGetDeps.csproj
 !/Tools/Generators/XmasNostr.Generators.csproj
+!/Tools/CoreTests/**/*.csproj
 *.sln
 *.slnx
 *.user

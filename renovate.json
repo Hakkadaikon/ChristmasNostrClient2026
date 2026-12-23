@@ -1,0 +1,66 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Tokyo",
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "rebaseWhen": "behind-base-branch",
+  "gitIgnoredAuthors": ["41898282+github-actions[bot]@users.noreply.github.com"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Unity のパッケージ（OpenUPM）",
+      "managerFilePatterns": ["/^Packages/manifest\\.json$/"],
+      "matchStrings": ["\"(?<depName>(?:com\\.cysharp|jp\\.hadashikick)\\.[^\"]+)\":\\s*\"(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "unity3d-packages",
+      "registryUrlTemplate": "https://package.openupm.com"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "CI で確かめられる NuGet は、テストに通れば ci.yml が DLL を入れ替えてマージする",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["!R3", "!ZLogger", "!MemoryPack", "!MessagePipe"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "addLabels": ["automerge"]
+    },
+    {
+      "description": "GitHub Actions は Renovate がテストの合格を待ってマージする（GITHUB_TOKEN では workflow を変更できない）",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "automerge": true,
+      "platformAutomerge": false
+    },
+    {
+      "description": "NuGet と Unity 側の版を揃える必要があり、Unity でのテストも要るので手動",
+      "matchPackageNames": ["R3", "ZLogger", "MemoryPack", "MessagePipe", "com.cysharp.r3", "com.cysharp.zlogger", "com.cysharp.memorypack", "com.cysharp.messagepipe", "com.cysharp.messagepipe.vcontainer"],
+      "groupName": "Unity と版を揃えるライブラリ",
+      "addLabels": ["needs-unity-test"]
+    },
+    {
+      "description": "Unity だけで使うもの。CI では確かめられないので手動",
+      "matchPackageNames": ["com.cysharp.unitask", "com.cysharp.zstring", "jp.hadashikick.vcontainer"],
+      "addLabels": ["needs-unity-test"]
+    },
+    {
+      "description": "Unity 本体の更新は手動",
+      "matchManagers": ["unity3d"],
+      "addLabels": ["needs-unity-test"]
+    },
+    {
+      "description": "Unity が同梱する 10.0 系から離れない",
+      "matchPackageNames": ["Microsoft.Extensions.**", "System.Text.Json"],
+      "allowedVersions": "<11.0.0"
+    },
+    {
+      "description": "Unity Test Framework と同じ NUnit 3 系に留める",
+      "matchPackageNames": ["NUnit"],
+      "allowedVersions": "<4.0.0"
+    },
+    {
+      "description": "Unity 同梱のコンパイラに合わせて固定",
+      "matchPackageNames": ["Microsoft.CodeAnalysis.CSharp"],
+      "enabled": false
+    }
+  ]
+}

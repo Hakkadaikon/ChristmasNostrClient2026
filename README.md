@@ -22,19 +22,13 @@
 |---|---|---|
 | OS | Windows 10 21H1（ビルド 19043）以降、64bit | Windows 11、64bit |
 | CPU | x64（SSE2 対応） | 4コア以上 |
-| GPU | DirectX 11 対応（性能の下限は未確認） | Intel Arc 内蔵 GPU（Core Ultra 9 185H）と同等以上 |
+| GPU | DirectX 11 対応（性能の下限は未確認） | Intel Arc 内蔵 GPU（Core Ultra 100H シリーズ）と同等以上 |
 | メモリ | 8GB | 16GB |
 | 空き容量 | 200MB | 同左 |
 | その他 | インターネット接続、ホイール付きマウス、日本語フォント（Windows 標準の游ゴシックなど） | 同左 |
 
-最低の OS・CPU は [Unity 6000.7 の要件](https://docs.unity3d.com/6000.7/Documentation/Manual/system-requirements.html)によります。それ以外は、下の実測をもとにした目安です。
-
-| 動作を確認した環境 | 描画 API | fps（1600×900） |
-|---|---|---|
-| NVIDIA GeForce RTX 4060 Laptop | DirectX 12 / 11 | 約230 / 約310 |
-| Intel Arc（Core Ultra 9 185H 内蔵） | DirectX 12 / 11 | 約130 / 約155 |
-
-どちらも Windows 11 Pro、Core Ultra 9 185H、メモリ 64GB の同じ PC です。アプリのメモリ使用量は約1.1〜1.6GBでした。Windows 10 とほかの PC では未確認です。
+最低の OS・CPU は [Unity 6000.7 の要件](https://docs.unity3d.com/6000.7/Documentation/Manual/system-requirements.html)によります。それ以外は実測をもとにした目安です。
+推奨の GPU では、1600×900 で 130fps 以上（DirectX 12 / 11）、メモリ使用量は約1.1〜1.6GBでした。Windows 10 では未確認です。
 
 ### ビルドの対応
 
@@ -53,7 +47,7 @@
 | API 互換レベル | .NET Standard 2.1 |
 | Unity | 6000.7.1f1（Universal RP 17.7.0） |
 | IDE | Visual Studio 2026 |
-| .NET SDK | 10 以降（NuGet の DLL とソースジェネレーターを作り直すときだけ） |
+| .NET SDK | 10 以降（Unity なしのテスト、NuGet の DLL とソースジェネレーターの作り直しに使う） |
 | IL2CPP ビルドに必要なもの | Unity の Windows Build Support (IL2CPP)、Visual Studio の C++ ツール、Windows SDK 10.0.19041 以降 |
 
 ## 開き方
@@ -62,7 +56,7 @@
 2. `Assets/_Project/Scenes/Main.unity` を開いて再生
 3. コードは Assets > Open C# Project で Visual Studio 2026 が開く（.slnx は Unity が生成）
 
-ビルド済みの exe は `Build/ChristmasNostrClient2026/` にあります。
+遊ぶだけなら、[Releases](https://github.com/Hakkadaikon/ChristmasNostrClient2026/releases) の zip を展開して exe を実行してください。Unity は要りません。
 
 ## アーキテクチャ（MVVM）
 
@@ -132,6 +126,8 @@ Scripts/Editor     空手家モデル・シーン・ビルドの生成、速さ�
 Tests/EditMode     Model / ViewModel のテスト
 Tests/View         メッシュ・空手家の動き・シーン配置のテスト
 Tools/Generators   コンパイル時にコードを生成するソースジェネレーター
+Tools/CoreTests    Tests/EditMode を Unity なしで動かすプロジェクト
+.claude/skills     開発・リリースの手順（Claude Code 用。人が読んでも可）
 ```
 
 ## 使っている OSS・モデル
@@ -196,9 +192,11 @@ MakeHuman / MPFB2 の CC0 素体（`ModelSource/`）から、`KaratekaBuilder.cs
 ## コマンド
 
 ```powershell
+dotnet test Tools/CoreTests                                               # Unity なしで動くテスト（CI と同じ）
 powershell -ExecutionPolicy Bypass -File Tools\unity-ci.ps1 -Step test    # テスト
 powershell -ExecutionPolicy Bypass -File Tools\unity-ci.ps1 -Step build   # Windowsビルド
 powershell -ExecutionPolicy Bypass -File Tools\unity-ci.ps1 -Step check   # 実リレーで自動動作確認
 powershell -ExecutionPolicy Bypass -File Tools\NuGet\restore-nuget.ps1    # NuGet の DLL を入れ直す
 powershell -ExecutionPolicy Bypass -File Tools\Generators\build-generators.ps1  # ジェネレーターを直したとき
+powershell -ExecutionPolicy Bypass -File Tools\package-release.ps1        # 配布用の zip を作る（IL2CPP）
 ```

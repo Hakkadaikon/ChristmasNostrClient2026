@@ -26,6 +26,8 @@ public static class ProjectSetup
         PlayerSettings.resizableWindow = true;
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, backend);
+        // 既定では GameAssembly.dll に、ビルドした PC のフォルダ名（PDB の場所）が入ってしまう
+        PlayerSettings.SetAdditionalIl2CppArgs("--linker-flags=/PDBALTPATH:GameAssembly.pdb");
         PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Standard);
         // リフレクションを使うライブラリ（VContainer / MessagePipe）が削られないようにする
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, backend == ScriptingImplementation.IL2CPP ? ManagedStrippingLevel.Minimal : ManagedStrippingLevel.Disabled); // IL2CPP は無効にできない

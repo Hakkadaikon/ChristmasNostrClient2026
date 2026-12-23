@@ -12,7 +12,7 @@ namespace XmasNostr.View;
 /// <summary>画面に重ねる表示。題名、リレーの状態、突きの本数、設定。</summary>
 public sealed class HudView : MonoBehaviour
 {
-    [SerializeField] internal TMP_Text punchCount, postCount, restoreLabel;
+    [SerializeField] internal TMP_Text versionLabel, punchCount, postCount, restoreLabel;
     [SerializeField] internal Image[] relayLamps;
     [SerializeField] internal TMP_Text[] relayLabels;
     [SerializeField] internal Button settingsButton, closeButton, restoreButton, topButton, resetButton;
@@ -23,6 +23,7 @@ public sealed class HudView : MonoBehaviour
     [Inject]
     public void Construct(TimelineViewModel timeline, TimelineView timelineView, KaratekaViewModel karateka, SettingsViewModel settings, RelayStatusViewModel relays)
     {
+        versionLabel.text = $"v{Application.version}";
         karateka.PunchCount.Subscribe(x => punchCount.SetTextFormat("{0:N0}", x)).AddTo(this);
         timeline.PostCount.Subscribe(x => postCount.SetTextFormat("投稿 {0} 件", x)).AddTo(this);
 

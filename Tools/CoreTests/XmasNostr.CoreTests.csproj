@@ -1,0 +1,25 @@
+<!-- Tests/EditMode を Unity なしで動かす（CI 用）。使い方: dotnet test Tools/CoreTests -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>14</LangVersion>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CS8632;NU1701</NoWarn>
+    <Assets>$(MSBuildThisFileDirectory)..\..\Assets\</Assets>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UnityStub.cs" />
+    <Compile Include="PackageVersionTests.cs" />
+    <Compile Include="$(Assets)_Project\Tests\EditMode\*.cs" />
+    <ProjectReference Include="Core\XmasNostr.Core.csproj" />
+    <!-- .NET 10 では TimeProvider が標準にあるので、そちらへ転送する版を使う -->
+    <Reference Include="$(Assets)Plugins\NuGet\*.dll" Exclude="$(Assets)Plugins\NuGet\Microsoft.Bcl.TimeProvider.dll" />
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" />
+    <None Include="$(Assets)Plugins\NuGet\x86_64\libSkiaSharp.dll" Link="libSkiaSharp.dll" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+</Project>

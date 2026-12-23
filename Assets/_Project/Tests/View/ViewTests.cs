@@ -218,6 +218,22 @@ public class SceneTests
         Assert.That(corner.y * 1080 < titleBottom || corner.x * 1920 > titleRight, Is.True,
             $"看板の左上 ({corner.x * 1920:F0}, {corner.y * 1080:F0}) / タイトル欄 右{titleRight:F0} 下{titleBottom:F0}");
     }
+
+    [Test]
+    public void バージョン番号がタイトルの右に重ならず出る()
+    {
+        var title = (RectTransform)Object.FindAnyObjectByType<HudView>().transform.Find("Title");
+        var version = title.Find("Version")?.GetComponent<TMPro.TMP_Text>();
+        Assert.That(version, Is.Not.Null, "Title/Version がある");
+        var name = title.Find("Name").GetComponent<TMPro.TMP_Text>();
+        name.font = version.font = Fonts.Main;
+        version.text = "v99.99.99";
+        var nameRight = name.rectTransform.anchoredPosition.x + name.GetPreferredValues(name.text).x;
+        var versionRight = version.rectTransform.anchoredPosition.x + version.rectTransform.sizeDelta.x;
+        Assert.That(versionRight - version.GetPreferredValues(version.text).x, Is.GreaterThan(nameRight), "題名に重ならない");
+        Assert.That(versionRight, Is.LessThanOrEqualTo(title.sizeDelta.x), "欄からはみ出さない");
+    }
+
     [Test]
     public void 空手家が雪だるまや柱にぶつからない()
     {

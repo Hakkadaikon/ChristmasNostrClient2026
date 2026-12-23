@@ -1,0 +1,97 @@
+name: CI
+
+# Unity のライセンスを置いていないので、Unity が要るテスト（Tests/View）はここでは動かない。
+# 同梱する DLL を使った Model / ViewModel のテストと、ジェネレーターのビルドを確かめる。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # ワークフロー全体に付けると、DLL を積んだ push で始まる実行がマージを止めかねない
+    concurrency:
+      group: test-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # Renovate は版の番号しか書き換えないので、同梱する DLL もその版に入れ替えてから試す
+      - name: Sync plugin DLLs
+        if: github.event.pull_request.user.login == 'renovate[bot]'
+        shell: pwsh
+        run: ./Tools/NuGet/restore-nuget.ps1 -RequireMeta
+      # テスト用パッケージのコードが動く前の DLL を渡す
+      - name: Upload plugin DLLs
+        if: github.event.pull_request.user.login == 'renovate[bot]'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugins
+          path: Assets/Plugins/NuGet
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Test
+        run: dotnet test Tools/CoreTests/XmasNostr.CoreTests.csproj --nologo
+      - name: Build generators
+        run: dotnet build Tools/Generators/XmasNostr.Generators.csproj -c Release --nologo
+
+  # 書き込み権限を持つのはこのジョブだけ。取得したパッケージのコードはここでは実行しない
+  sync-and-merge:
+    needs: test
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Remove old DLLs
+        run: rm -rf Assets/Plugins/NuGet
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugins
+          path: Assets/Plugins/NuGet
+      - name: Commit DLLs
+        run: |
+          git add -A Assets/Plugins/NuGet
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m '同梱する DLL を更新'
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+      - name: Merge
+        run: |
+          labels=$(gh pr view "$PR" --json labels --jq '.labels[].name')
+          if ! grep -qx automerge <<<"$labels" || grep -qx needs-unity-test <<<"$labels"; then
+            echo '自動マージの対象ではないので、人の確認を待つ'
+            exit 0
+          fi
+          sha=$(git rev-parse HEAD)
+          for i in 1 2 3 4 5 6; do
+            if gh pr merge "$PR" --squash --delete-branch --match-head-commit "$sha"; then exit 0; fi
+            sleep 10
+          done
+          exit 1
