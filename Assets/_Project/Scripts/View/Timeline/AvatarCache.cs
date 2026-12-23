@@ -17,9 +17,9 @@ public sealed class AvatarCache : IDisposable
     const int Capacity = 256; // 1枚あたり約200KB
     const int MaxParallel = 6;
 
-    sealed class Entry
+    sealed class Entry(string url)
     {
-        public string Url;
+        public string Url => url;
         public AsyncLazy<Texture2D> Load;
         public Texture2D Texture;
     }
@@ -27,7 +27,7 @@ public sealed class AvatarCache : IDisposable
     readonly ImageFetcher fetcher = new();
     readonly SemaphoreSlim slots = new(MaxParallel, MaxParallel);
     readonly CancellationTokenSource cts = new();
-    readonly Dictionary<string, LinkedListNode<Entry>> byUrl = new();
+    readonly Dictionary<string, LinkedListNode<Entry>> byUrl = [];
     readonly LinkedList<Entry> recent = new(); // 先頭ほど最近使った
 
     /// <summary>メインスレッドから呼ぶ。読めない画像は null。</summary>
@@ -36,7 +36,7 @@ public sealed class AvatarCache : IDisposable
         if (byUrl.TryGetValue(url, out var node)) recent.Remove(node);
         else
         {
-            var entry = new Entry { Url = url };
+            var entry = new Entry(url);
             entry.Load = UniTask.Lazy(() => LoadAsync(entry, cts.Token));
             byUrl[url] = node = new LinkedListNode<Entry>(entry);
         }
@@ -65,7 +65,7 @@ public sealed class AvatarCache : IDisposable
         }
         await UniTask.SwitchToMainThread(ct);
         // 待っている間に捨てられていたら、テクスチャを作っても誰も片付けない
-        if (pixels == null || !byUrl.TryGetValue(entry.Url, out var node) || node.Value != entry) return null;
+        if (pixels is null || !byUrl.TryGetValue(entry.Url, out var node) || node.Value != entry) return null;
         return entry.Texture = ToTexture(pixels);
     }
 

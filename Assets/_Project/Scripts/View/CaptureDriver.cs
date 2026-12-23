@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using VContainer;
 using XmasNostr.Model.Nostr;
+using XmasNostr.View.Benchmarks;
 using XmasNostr.View.Karateka;
 using XmasNostr.ViewModel;
 
@@ -19,21 +20,9 @@ namespace XmasNostr.View;
 /// </summary>
 public sealed class CaptureDriver : MonoBehaviour
 {
-    static string cached;
-    static bool parsed;
-
-    public static string OutputDirectory
-    {
-        get
-        {
-            if (parsed) return cached;
-            parsed = true;
-            var args = Environment.GetCommandLineArgs();
-            var i = Array.IndexOf(args, "-capture");
-            if (i >= 0 && i + 1 < args.Length) Directory.CreateDirectory(cached = Path.GetFullPath(args[i + 1]));
-            return cached;
-        }
-    }
+    /// <summary>診断しないときは null。</summary>
+    public static string OutputDirectory { get; } =
+        BenchmarkDriver.Argument("-capture") is { } folder ? Directory.CreateDirectory(folder).FullName : null;
 
     StreamWriter report;
     int errors, failed;
@@ -42,7 +31,7 @@ public sealed class CaptureDriver : MonoBehaviour
     public void Construct(TimelineViewModel timeline, TimelineView timelineView, SnowballThrower thrower, KaratekaViewModel karateka,
         KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide)
     {
-        if (OutputDirectory == null) return;
+        if (OutputDirectory is null) return;
         report = new StreamWriter(Path.Combine(OutputDirectory, "result.txt")) { AutoFlush = true };
         Application.logMessageReceivedThreaded += (message, stack, type) =>
         {
@@ -91,7 +80,7 @@ public sealed class CaptureDriver : MonoBehaviour
             Check("両リレーに接続", await WaitAsync(() => relays.Relays.All(x => x.State.CurrentValue == RelayState.Connected), 15, ct),
                 string.Join(" / ", relays.Relays.Select(x => $"{x.Name}={x.State.CurrentValue}")));
             Check("投稿を受信", await WaitAsync(() => timeline.Posts.Count >= 30, 10, ct), $"{timeline.Posts.Count}件");
-            foreach (var name in new[] { "yabu.me", "wirednet" })
+            foreach (var name in (ReadOnlySpan<string>)["yabu.me", "wirednet"])
                 Check($"{name} から受信", timeline.Posts.Any(x => x.Relays.CurrentValue.Contains(name)));
             int Named() => timeline.Posts.Count(x => !x.AuthorName.CurrentValue.StartsWith("npub1"));
             Check("名前を取得", await WaitAsync(() => Named() >= timeline.Posts.Count * 0.6f, 10, ct), $"{Named()}/{timeline.Posts.Count}件");

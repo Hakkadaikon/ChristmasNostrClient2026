@@ -17,7 +17,7 @@ public class NostrTests
 
     static bool TryParse(string json, out NostrEvent ev)
     {
-        var ok = RelayMessage.TryRead(Encoding.UTF8.GetBytes($"[\"EVENT\",\"s\",{json}]"), out var message);
+        var ok = RelayMessage.TryRead(Encoding.UTF8.GetBytes($"""["EVENT","s",{json}]"""), out var message);
         ev = message.Event;
         return ok;
     }
@@ -42,9 +42,9 @@ public class NostrTests
     [Test]
     public void 壊れたイベントは例外を出さずに捨てる()
     {
-        foreach (var json in new[] { "{}", "[]", "1", "{\"id\":1,\"tags\":[]}", "{\"id\":\"a\",\"pubkey\":\"b\",\"created_at\":\"x\",\"kind\":1,\"tags\":[],\"content\":\"\",\"sig\":\"\"}" })
+        foreach (var json in (ReadOnlySpan<string>)["{}", "[]", "1", """{"id":1,"tags":[]}""", """{"id":"a","pubkey":"b","created_at":"x","kind":1,"tags":[],"content":"","sig":""}"""])
             Assert.That(TryParse(json, out _), Is.False, json);
-        var bogus = Parse("{\"id\":\"zz\",\"pubkey\":\"b\",\"created_at\":1,\"kind\":1,\"tags\":[],\"content\":\"\",\"sig\":\"\"}");
+        var bogus = Parse("""{"id":"zz","pubkey":"b","created_at":1,"kind":1,"tags":[],"content":"","sig":""}""");
         Assert.That(NostrEventVerifier.Verify(bogus), Is.False);
     }
 
@@ -58,7 +58,7 @@ public class NostrTests
     [Test]
     public void 閲覧注意タグを読める()
     {
-        var ev = new NostrEvent("", "", 0, 1, new[] { new[] { "content-warning", "ネタバレ" } }, "", "");
+        var ev = new NostrEvent("", "", 0, 1, [["content-warning", "ネタバレ"]], "", "");
         Assert.That(ev.ContentWarning, Is.EqualTo("ネタバレ"));
     }
 }

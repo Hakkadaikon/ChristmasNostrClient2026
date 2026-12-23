@@ -14,14 +14,14 @@ public static class CoreBenchmark
     {
         using var samples = JsonDocument.Parse(sampleJson);
         var raw = samples.RootElement[0].GetRawText();
-        var note = Encoding.UTF8.GetBytes("[\"EVENT\",\"xmas-live\"," + raw + "]");
+        var note = Encoding.UTF8.GetBytes($"""["EVENT","xmas-live",{raw}]""");
         RelayMessage.TryRead(note, out var message);
         var ev = message.Event;
         var tags = new string[8][];
         for (var i = 0; i < tags.Length; i++) tags[i] = ["p", ev.PubKey, "wss://relay.example.com"];
         var body = "メリークリスマス！\r\n\r\n\r\n\r\nnostr:npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg さん、\"雪\" が降ってきました🎄\n" + new string('雪', 200);
         var rich = ev with { Tags = tags, Content = body };
-        var profile = ev with { Kind = 0, Content = "{\"name\":\"alice\",\"display_name\":\"アリス🎄\",\"about\":\"" + new string('x', 300) + "\",\"picture\":\"https://example.com/a.png\",\"nip05\":\"a@example.com\",\"lud16\":\"a@example.com\"}" };
+        var profile = ev with { Kind = 0, Content = $$"""{"name":"alice","display_name":"アリス🎄","about":"{{new string('x', 300)}}","picture":"https://example.com/a.png","nip05":"a@example.com","lud16":"a@example.com"}""" };
 
         Measure("受信メッセージの解析", log, () => RelayMessage.TryRead(note, out _));
         Measure("イベントIDの計算", log, () => NostrEventVerifier.ComputeId(rich));

@@ -8,7 +8,7 @@ namespace XmasNostr.ViewModel;
 public sealed class SnowmanGuideViewModel : IDisposable
 {
     public static readonly string[] Tips =
-    {
+    [
         "メリークリスマス！ぼくは案内役の雪だるま。ここは Nostr の投稿が看板になって並ぶ広場だよ。ぼくをクリックすると次の解説に進むよ。",
         "気になる看板を左クリックすると、雪玉を投げて投稿を吹き飛ばせるよ！",
         "吹き飛ばした投稿は「投稿を戻す」ボタンで元どおり。リレーから消えるわけじゃないから安心してね。",
@@ -19,7 +19,7 @@ public sealed class SnowmanGuideViewModel : IDisposable
         "雪の量や効果音の大きさも「設定」で調整できるよ。",
         "つながっているのは yabu.me と wirednet の2つのリレー。緑のランプなら接続中だよ。",
         "ここは閲覧専用。投稿の送信も秘密鍵の入力もないから、気楽に眺めていってね。",
-    };
+    ];
 
     readonly CompositeDisposable disposables = new();
     readonly SerialDisposable timer = new();

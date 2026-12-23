@@ -61,7 +61,7 @@ public sealed class PostCard : MonoBehaviour
     {
         var request = ++avatarRequest;
         ShowAvatar(null);
-        if (url == null) return;
+        if (url is null) return;
         var texture = await avatars.GetAsync(url);
         // 待っている間に別の投稿へ使い回されていたら、その人の顔として出さない
         if (this != null && request == avatarRequest) ShowAvatar(texture);

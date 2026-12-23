@@ -19,7 +19,7 @@ public static class BenchmarkDriver
         if (Argument("-benchmark") is { } output && Argument("-benchmark-input") is { } input) RunAsync(output, input).Forget();
     }
 
-    static string Argument(string name)
+    internal static string Argument(string name)
     {
         var args = Environment.GetCommandLineArgs();
         var i = Array.IndexOf(args, name);

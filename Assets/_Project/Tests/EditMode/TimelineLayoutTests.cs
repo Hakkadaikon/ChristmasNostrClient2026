@@ -14,7 +14,7 @@ public class TimelineLayoutTests
     [SetUp]
     public void SetUp()
     {
-        posts = new List<string>();
+        posts = [];
         for (var i = 0; i < 30; i++) posts.Add("p" + i);
         layout = new TimelineLayout(Region, Gap);
         layout.Update(posts.Count, _ => H, 0);

@@ -5,7 +5,7 @@ namespace XmasNostr.Model.Images;
 /// <summary>プロフィールの画像URLは他人が自由に書けるので、外部の https だけを認め、手元や LAN 内の機器へは繋がない。</summary>
 public static class ImageUrl
 {
-    static readonly string[] LocalSuffixes = { ".localhost", ".local", ".lan", ".internal", ".home", ".home.arpa" };
+    static readonly string[] LocalSuffixes = [".localhost", ".local", ".lan", ".internal", ".home", ".home.arpa"];
 
     public static bool TryParse(string text, out Uri uri) =>
         Uri.TryCreate(text?.Trim(), UriKind.Absolute, out uri) && IsAllowed(uri);

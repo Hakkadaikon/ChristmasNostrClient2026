@@ -38,17 +38,17 @@ public class EquivalenceTests
         public static string Npub(string hex)
         {
             const string charset = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
-            uint[] generator = { 0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3 };
-            var values = new List<byte>();
+            uint[] generator = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+            List<byte> values = [];
             int acc = 0, bits = 0;
             for (var i = 0; i < hex.Length; i += 2)
             {
-                acc = (acc << 8 | Convert.ToByte(hex.Substring(i, 2), 16)) & 0xfff;
+                acc = (acc << 8 | Convert.ToByte(hex[i..(i + 2)], 16)) & 0xfff;
                 bits += 8;
                 while (bits >= 5) { bits -= 5; values.Add((byte)(acc >> bits & 31)); }
             }
             if (bits > 0) values.Add((byte)(acc << (5 - bits) & 31));
-            var check = new List<byte>();
+            List<byte> check = [];
             foreach (var c in "npub") check.Add((byte)(c >> 5));
             check.Add(0);
             foreach (var c in "npub") check.Add((byte)(c & 31));
@@ -116,11 +116,11 @@ public class EquivalenceTests
 
     // 境目を突きやすい断片だけを組み合わせる
     static readonly string[] Pieces =
-    {
+    [
         "\r\n", "\n", "\r", "\n\n\n", " ", "　", "\t", "a", "雪", "🎄", "\"", "\\", "\b", "\f", "\u0001", "\u001f", "\u007f", "\u2028", "\ud83c", "\udf84",
         "nostr:", "nostr:npub1", "nostr:npub10elfcs4f", "nostr:nprofile1qqsw3", "nostr:note1abcde", "nostr:note1acdefgh", "nostr:nevent1qqqqqqq", "nostr:naddr1023456b", "npub1", "1", "b", "nnostr:npub1qqqqqq",
         "あいうえおかきくけこさしすせそ", "The quick brown fox",
-    };
+    ];
 
     static string RandomText(Random random, int maxPieces)
     {
@@ -158,7 +158,7 @@ public class EquivalenceTests
             var hex = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
             Assert.That(Bech32.ToNpub(hex), Is.EqualTo(Reference.Npub(hex)));
         }
-        foreach (var bad in new[] { "", "xyz", new string('g', 64), new string('A', 64), new string('a', 63), new string('\u0161', 64) })
+        foreach (var bad in (ReadOnlySpan<string>)["", "xyz", new('g', 64), new('A', 64), new('a', 63), new('\u0161', 64)])
             Assert.That(Bech32.ToNpub(bad), Is.EqualTo(bad), "公開鍵でなければそのまま返す");
     }
 
@@ -196,53 +196,53 @@ public class EquivalenceTests
 
 public class RelayMessageTests
 {
-    const string Event = "{\"id\":\"i\",\"pubkey\":\"p\",\"created_at\":5,\"kind\":1,\"tags\":[[\"e\",\"x\"],[],[null]],\"content\":\"雪\\n\\ud83c\\udf84\",\"sig\":\"s\"}";
+    const string Event = """{"id":"i","pubkey":"p","created_at":5,"kind":1,"tags":[["e","x"],[],[null]],"content":"雪\n\ud83c\udf84","sig":"s"}""";
 
     static bool Read(string json, out RelayMessage message) => RelayMessage.TryRead(Encoding.UTF8.GetBytes(json), out message);
 
     [Test]
     public void 投稿を読める()
     {
-        Assert.That(Read("[\"EVENT\",\"sub\"," + Event + "]", out var m), Is.True);
+        Assert.That(Read("""["EVENT","sub",""" + Event + "]", out var m), Is.True);
         Assert.That((m.Type, m.Subscription), Is.EqualTo((RelayMessageType.Event, "sub")));
         var ev = m.Event;
         Assert.That((ev.Id, ev.PubKey, ev.CreatedAt, ev.Kind, ev.Content, ev.Sig), Is.EqualTo(("i", "p", 5L, 1, "雪\n🎄", "s")));
-        Assert.That(ev.Tags, Is.EqualTo(new[] { new[] { "e", "x" }, new string[0], new[] { "" } }));
+        Assert.That(ev.Tags, Is.EqualTo((string[][])[["e", "x"], [], [""]]));
     }
 
     [Test]
     public void 知らない項目は読み飛ばし_同じ項目は後のものを使う()
     {
         var json = Event.Replace("\"kind\":1", "\"extra\":{\"id\":[1,{\"kind\":9}]},\"kind\":7,\"kind\":1");
-        Assert.That(Read(" [ \"EVENT\" , \"sub\" , " + json + " , 1 ] ", out var m), Is.True);
+        Assert.That(Read(""" [ "EVENT" , "sub" , """ + json + " , 1 ] ", out var m), Is.True);
         Assert.That(m.Event.Kind, Is.EqualTo(1));
     }
 
     [Test]
     public void 投稿以外の通知も読める()
     {
-        Assert.That(Read("[\"EOSE\",\"xmas-older\"]", out var m), Is.True);
+        Assert.That(Read("""["EOSE","xmas-older"]""", out var m), Is.True);
         Assert.That((m.Type, m.Subscription), Is.EqualTo((RelayMessageType.Eose, "xmas-older")));
-        Assert.That(Read("[\"CLOSED\",\"xmas-live\",\"error: x\"]", out m), Is.True);
+        Assert.That(Read("""["CLOSED","xmas-live","error: x"]""", out m), Is.True);
         Assert.That((m.Type, m.Subscription), Is.EqualTo((RelayMessageType.Closed, "xmas-live")));
-        Assert.That(Read("[\"NOTICE\",\"やあ\"]", out m), Is.True);
+        Assert.That(Read("""["NOTICE","やあ"]""", out m), Is.True);
         Assert.That((m.Type, m.Text), Is.EqualTo((RelayMessageType.Notice, "やあ")));
     }
 
     [Test]
     public void 壊れた通知は例外を出さずに捨てる()
     {
-        var broken = new List<string>
-        {
-            "", " ", "{}", "1", "null", "[]", "[\"EVENT\"]", "[\"EVENT\",\"s\"]", "[\"EVENT\",\"s\",1]", "[\"EVENT\",\"s\",{}]", "[\"EVENT\",\"s\",[]]", "[\"EOSE\"]", "[\"EOSE\",1]", "[1,2]", "[null,\"s\"]", "[\"OK\",\"x\",true]",
-            "[\"EVENT\",\"s\"," + Event, "[\"EVENT\",\"s\"," + Event + "] x",
-            "[\"EVENT\",\"s\"," + Event.Replace("\\ud83c\\udf84", "\\ud83c") + "]",
-            "[\"EVENT\",\"s\"," + new string('[', 100) + new string(']', 100) + "]",
-        };
-        foreach (var (from, to) in new[] { ("\"kind\":1", "\"kind\":\"1\""), ("\"kind\":1", "\"kind\":1.5"), ("\"kind\":1", "\"kind\":99999999999"), ("\"created_at\":5", "\"created_at\":null"), ("\"sig\":\"s\"", "\"x\":0"), ("\"content\":", "\"content\":1,\"y\":"), ("[[\"e\",\"x\"],[],[null]]", "[1]"), ("[[\"e\",\"x\"],[],[null]]", "[[1]]"), ("[[\"e\",\"x\"],[],[null]]", "{}") })
-            broken.Add("[\"EVENT\",\"s\"," + Event.Replace(from, to) + "]");
+        List<string> broken =
+        [
+            "", " ", "{}", "1", "null", "[]", """["EVENT"]""", """["EVENT","s"]""", """["EVENT","s",1]""", """["EVENT","s",{}]""", """["EVENT","s",[]]""", """["EOSE"]""", """["EOSE",1]""", "[1,2]", """[null,"s"]""", """["OK","x",true]""",
+            """["EVENT","s",""" + Event, """["EVENT","s",""" + Event + "] x",
+            """["EVENT","s",""" + Event.Replace("\\ud83c\\udf84", "\\ud83c") + "]",
+            """["EVENT","s",""" + new string('[', 100) + new string(']', 100) + "]",
+        ];
+        foreach (var (from, to) in (ReadOnlySpan<(string, string)>)[("\"kind\":1", "\"kind\":\"1\""), ("\"kind\":1", "\"kind\":1.5"), ("\"kind\":1", "\"kind\":99999999999"), ("\"created_at\":5", "\"created_at\":null"), ("\"sig\":\"s\"", "\"x\":0"), ("\"content\":", "\"content\":1,\"y\":"), ("""[["e","x"],[],[null]]""", "[1]"), ("""[["e","x"],[],[null]]""", "[[1]]"), ("""[["e","x"],[],[null]]""", "{}")])
+            broken.Add("""["EVENT","s",""" + Event.Replace(from, to) + "]");
         foreach (var json in broken) Assert.That(Read(json, out _), Is.False, json);
-        Assert.That(RelayMessage.TryRead(new byte[] { (byte)'[', (byte)'"', 0xff, 0xfe }, out _), Is.False);
+        Assert.That(RelayMessage.TryRead([(byte)'[', (byte)'"', 0xff, 0xfe], out _), Is.False);
     }
 }
 

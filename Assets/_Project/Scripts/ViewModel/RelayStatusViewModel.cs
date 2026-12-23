@@ -18,7 +18,7 @@ public sealed class RelayStatusViewModel : IDisposable
         var context = SynchronizationContext.Current;
         Relays = service.Relays.AsValueEnumerable().Select(x =>
         {
-            var state = context != null ? x.State.ObserveOn(context) : x.State;
+            var state = context is not null ? x.State.ObserveOn(context) : x.State;
             return new Relay(PostViewModel.ShortRelayName(x.Uri.Host), state.ToReadOnlyReactiveProperty(x.State.CurrentValue).AddTo(disposables));
         }).ToArray();
     }

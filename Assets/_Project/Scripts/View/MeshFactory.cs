@@ -1,7 +1,29 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace XmasNostr.View;
+
+static class TriangleListExtensions
+{
+    // AddRange に配列を渡すと面ごとに確保が起きるので、1つずつ足す
+    extension(List<int> triangles)
+    {
+        public void AddTriangle(int a, int b, int c)
+        {
+            triangles.Add(a);
+            triangles.Add(b);
+            triangles.Add(c);
+        }
+
+        /// <summary>四角形 a-b-c-d を、a-b-c と a-c-d に分けて足す。</summary>
+        public void AddQuad(int a, int b, int c, int d)
+        {
+            triangles.AddTriangle(a, b, c);
+            triangles.AddTriangle(a, c, d);
+        }
+    }
+}
 
 /// <summary>看板・積もった雪・雪玉などの手続きメッシュ。</summary>
 public static class MeshFactory
@@ -11,7 +33,7 @@ public static class MeshFactory
     {
         const int corner = 6;
         radius = Mathf.Min(radius, w * 0.5f, h * 0.5f);
-        var outline = new List<Vector2>();
+        List<Vector2> outline = [];
         for (var c = 0; c < 4; c++)
         {
             var center = new Vector2((c is 0 or 3 ? 1 : -1) * (w * 0.5f - radius), (c < 2 ? 1 : -1) * (h * 0.5f - radius));
@@ -21,12 +43,12 @@ public static class MeshFactory
                 outline.Add(center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius);
             }
         }
-        var v = new List<Vector3>();
-        var n = new List<Vector3>();
-        var uv = new List<Vector2>();
-        var t = new List<int>();
+        List<Vector3> v = [];
+        List<Vector3> n = [];
+        List<Vector2> uv = [];
+        List<int> t = [];
         var bevel = Mathf.Min(0.035f, depth * 0.4f);
-        int Ring(float inset, float z, System.Func<Vector2, Vector3> normal)
+        int Ring(float inset, float z, Func<Vector2, Vector3> normal)
         {
             var start = v.Count;
             var k = new Vector2(1 - 2 * inset / w, 1 - 2 * inset / h);
@@ -48,7 +70,7 @@ public static class MeshFactory
             for (var i = 0; i < outline.Count; i++)
             {
                 var j = (i + 1) % outline.Count;
-                t.AddRange(new[] { a + i, b + i, b + j, a + i, b + j, a + j });
+                t.AddQuad(a + i, b + i, b + j, a + j);
             }
         }
         void Cap(int ring, bool front)
@@ -58,8 +80,8 @@ public static class MeshFactory
             for (var i = 0; i < outline.Count; i++)
             {
                 var j = (i + 1) % outline.Count;
-                if (front) t.AddRange(new[] { c, ring + j, ring + i });
-                else t.AddRange(new[] { c, ring + i, ring + j });
+                if (front) t.AddTriangle(c, ring + j, ring + i);
+                else t.AddTriangle(c, ring + i, ring + j);
             }
         }
         float f = -depth * 0.5f, b = depth * 0.5f;
@@ -75,9 +97,9 @@ public static class MeshFactory
     {
         const int across = 9;
         var along = Mathf.Max(12, (int)(w * 9));
-        var v = new List<Vector3>();
-        var uv = new List<Vector2>();
-        var t = new List<int>();
+        List<Vector3> v = [];
+        List<Vector2> uv = [];
+        List<int> t = [];
         for (var i = 0; i <= along; i++)
         {
             var u = i / (float)along;
@@ -96,7 +118,7 @@ public static class MeshFactory
                 uv.Add(new Vector2(x, j / (float)across) * 0.6f);
                 if (i == along || j == across) continue;
                 var k = i * (across + 1) + j;
-                t.AddRange(new[] { k, k + 1, k + across + 2, k, k + across + 2, k + across + 1 });
+                t.AddQuad(k, k + 1, k + across + 2, k + across + 1);
             }
         }
         return Fill(reuse, "SnowCap", v, null, uv, t);
@@ -105,9 +127,9 @@ public static class MeshFactory
     /// <summary>でこぼこの球（雪玉・雪だるま）。</summary>
     public static Mesh LumpySphere(int segments, float bump, float freq, int seed)
     {
-        var v = new List<Vector3>();
-        var uv = new List<Vector2>();
-        var t = new List<int>();
+        List<Vector3> v = [];
+        List<Vector2> uv = [];
+        List<int> t = [];
         var rings = segments / 2;
         for (var i = 0; i <= rings; i++)
             for (var j = 0; j <= segments; j++)
@@ -119,7 +141,7 @@ public static class MeshFactory
                 uv.Add(new Vector2(j / (float)segments * 3, i / (float)rings * 2));
                 if (i == rings || j == segments) continue;
                 var k = i * (segments + 1) + j;
-                t.AddRange(new[] { k, k + 1, k + segments + 2, k, k + segments + 2, k + segments + 1 });
+                t.AddQuad(k, k + 1, k + segments + 2, k + segments + 1);
             }
         var mesh = Fill(null, "LumpySphere", v, null, uv, t);
         // 経線の継ぎ目の法線を揃える
@@ -134,31 +156,31 @@ public static class MeshFactory
     }
 
     /// <summary>断面 (半径, 高さ) を回転させた形。もみの木・帽子・にんじん等。</summary>
-    public static Mesh Lathe(IReadOnlyList<Vector2> profile, int segments, float wobble = 0)
+    public static Mesh Lathe(ReadOnlySpan<Vector2> profile, int segments, float wobble = 0)
     {
-        var v = new List<Vector3>();
-        var uv = new List<Vector2>();
-        var t = new List<int>();
-        for (var i = 0; i < profile.Count; i++)
+        List<Vector3> v = [];
+        List<Vector2> uv = [];
+        List<int> t = [];
+        for (var i = 0; i < profile.Length; i++)
             for (var j = 0; j <= segments; j++)
             {
                 var a = 2 * Mathf.PI * j / segments;
                 var r = profile[i].x * (1 + wobble * Mathf.Sin(a * 7 + i * 1.3f));
                 v.Add(new Vector3(Mathf.Cos(a) * r, profile[i].y + (profile[i].x > 0.01f ? wobble * 0.5f * Mathf.Sin(a * 7 + i) * profile[i].x : 0), Mathf.Sin(a) * r));
                 uv.Add(new Vector2(j / (float)segments * 4, profile[i].y));
-                if (i == profile.Count - 1 || j == segments) continue;
+                if (i == profile.Length - 1 || j == segments) continue;
                 var k = i * (segments + 1) + j;
-                t.AddRange(new[] { k, k + segments + 1, k + segments + 2, k, k + segments + 2, k + 1 });
+                t.AddQuad(k, k + segments + 1, k + segments + 2, k + 1);
             }
         return Fill(null, "Lathe", v, null, uv, t);
     }
 
     /// <summary>折れ線に沿った管。</summary>
-    public static Mesh Tube(IReadOnlyList<Vector3> path, System.Func<float, float> radius, int segments)
+    public static Mesh Tube(IReadOnlyList<Vector3> path, Func<float, float> radius, int segments)
     {
-        var v = new List<Vector3>();
-        var uv = new List<Vector2>();
-        var t = new List<int>();
+        List<Vector3> v = [];
+        List<Vector2> uv = [];
+        List<int> t = [];
         var length = 0f;
         for (var i = 0; i < path.Count; i++)
         {
@@ -173,7 +195,7 @@ public static class MeshFactory
                 uv.Add(new Vector2(j / (float)segments, length));
                 if (i == path.Count - 1 || j == segments) continue;
                 var k = i * (segments + 1) + j;
-                t.AddRange(new[] { k, k + segments + 1, k + segments + 2, k, k + segments + 2, k + 1 });
+                t.AddQuad(k, k + segments + 1, k + segments + 2, k + 1);
             }
         }
         return Fill(null, "Tube", v, null, uv, t);
@@ -184,10 +206,10 @@ public static class MeshFactory
     {
         const int rings = 6;
         const float dome = 0.12f;
-        var v = new List<Vector3> { new(0, 0, -dome * radius) };
-        var n = new List<Vector3> { Vector3.back };
-        var uv = new List<Vector2> { new(0.5f, 0.5f) };
-        var t = new List<int>();
+        List<Vector3> v = [new(0, 0, -dome * radius)];
+        List<Vector3> n = [Vector3.back];
+        List<Vector2> uv = [new(0.5f, 0.5f)];
+        List<int> t = [];
         for (var r = 1; r <= rings; r++)
             for (var s = 0; s < segments; s++)
             {
@@ -198,8 +220,8 @@ public static class MeshFactory
                 n.Add(new Vector3(d.x * 2 * dome, d.y * 2 * dome, -1).normalized);
                 uv.Add(d * 0.5f + new Vector2(0.5f, 0.5f));
                 int At(int ring, int i) => ring == 0 ? 0 : 1 + (ring - 1) * segments + i % segments;
-                t.AddRange(new[] { At(r - 1, s), At(r, s + 1), At(r, s) });
-                if (r > 1) t.AddRange(new[] { At(r - 1, s), At(r - 1, s + 1), At(r, s + 1) });
+                t.AddTriangle(At(r - 1, s), At(r, s + 1), At(r, s));
+                if (r > 1) t.AddTriangle(At(r - 1, s), At(r - 1, s + 1), At(r, s + 1));
             }
         return Fill(null, "AvatarDisc", v, n, uv, t);
     }
@@ -207,10 +229,10 @@ public static class MeshFactory
     /// <summary>六花の雪結晶。平たい棒の集まりで、回転すると立体に見える。</summary>
     public static Mesh SnowCrystal()
     {
-        var v = new List<Vector3>();
-        var n = new List<Vector3>();
-        var uv = new List<Vector2>();
-        var t = new List<int>();
+        List<Vector3> v = [];
+        List<Vector3> n = [];
+        List<Vector2> uv = [];
+        List<int> t = [];
         void Bar(Vector2 a, Vector2 b, float w)
         {
             var d = (b - a).normalized * w;
@@ -221,9 +243,9 @@ public static class MeshFactory
             {
                 var normal = Vector3.Cross(p1 - p0, p2 - p0).normalized;
                 var i = v.Count;
-                v.AddRange(new[] { p0, p1, p2, p3 });
+                v.Add(p0); v.Add(p1); v.Add(p2); v.Add(p3);
                 for (var k = 0; k < 4; k++) { n.Add(normal); uv.Add(Vector2.one * 0.5f); }
-                t.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+                t.AddQuad(i, i + 1, i + 2, i + 3);
             }
             Quad(P(a - s, -z), P(a + s, -z), P(b + s, -z), P(b - s, -z));
             Quad(P(a + s, z), P(a - s, z), P(b - s, z), P(b + s, z));
@@ -234,8 +256,8 @@ public static class MeshFactory
         {
             Vector2 Dir(float deg) => new(Mathf.Cos((i * 60 + deg) * Mathf.Deg2Rad), Mathf.Sin((i * 60 + deg) * Mathf.Deg2Rad));
             Bar(Vector2.zero, Dir(0) * 0.5f, 0.035f);
-            foreach (var (at, len) in new[] { (0.2f, 0.13f), (0.33f, 0.12f) })
-                foreach (var s in new[] { -60f, 60f })
+            foreach (var (at, len) in (ReadOnlySpan<(float, float)>)[(0.2f, 0.13f), (0.33f, 0.12f)])
+                foreach (var s in (ReadOnlySpan<float>)[-60f, 60f])
                     Bar(Dir(0) * at, Dir(0) * at + Dir(s) * len, 0.026f);
         }
         return Fill(null, "SnowCrystal", v, n, uv, t);
@@ -248,7 +270,7 @@ public static class MeshFactory
         mesh.SetVertices(v);
         mesh.SetUVs(0, uv);
         mesh.SetTriangles(t, 0);
-        if (n != null) mesh.SetNormals(n);
+        if (n is not null) mesh.SetNormals(n);
         else mesh.RecalculateNormals();
         mesh.RecalculateTangents();
         mesh.RecalculateBounds();

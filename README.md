@@ -178,7 +178,7 @@ OSS ではありませんが、ビルドに必要です。
 
 ## 接続先
 
-`wss://yabu.me` と `wss://relay-jp.nostr.wirednet.jp`。変更は `NostrTimelineService.DefaultRelays`。
+`wss://yabu.me` と `wss://relay-jp.nostr.wirednet.jp`。変更は `NostrTimelineService` の `relays`。
 リレーへ送信するのは購読要求（REQ / CLOSE）だけです。
 
 投稿者の名前とアイコンは kind:0 から取ります。名前が無い人は npub の短縮表示、アイコンが無い人や読めない画像は色つきのオーナメントになります。

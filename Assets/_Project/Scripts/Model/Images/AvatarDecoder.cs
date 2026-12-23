@@ -12,7 +12,7 @@ public static class AvatarDecoder
     /// <returns>下の行から並んだ RGBA32（Unity のテクスチャと同じ並び）。読めなければ null</returns>
     public static byte[] Decode(byte[] encoded)
     {
-        if (encoded is null || encoded.Length == 0) return null;
+        if (encoded is null or []) return null;
         using var data = SKData.CreateCopy(encoded);
         using var codec = SKCodec.Create(data);
         if (codec is null) return null;

@@ -42,21 +42,22 @@ public sealed class ProfileRequestQueue
     public void Answered(string pubKey)
     {
         lock (gate)
-            if (known.TryGetValue(pubKey, out var entry)) entry.Answered = true;
+            known.GetValueOrDefault(pubKey)?.Answered = true;
     }
 
     /// <summary>いま問い合わせるべき公開鍵。</summary>
     public IReadOnlyList<string> Take(DateTimeOffset now)
     {
-        var batch = new List<string>();
+        List<string> batch = [];
         lock (gate)
         {
             while (batch.Count < BatchSize)
             {
-                Entry entry;
-                if (fresh.Count > 0) entry = fresh.Dequeue();
-                else if (waiting.Count > 0 && waiting.Peek().RetryAt <= now) entry = waiting.Dequeue();
-                else break;
+                if (!fresh.TryDequeue(out var entry))
+                {
+                    if (!waiting.TryPeek(out entry) || entry.RetryAt > now) break;
+                    waiting.Dequeue();
+                }
                 if (entry.Answered) continue;
                 batch.Add(entry.PubKey);
                 if (++entry.Attempts >= MaxAttempts) continue;

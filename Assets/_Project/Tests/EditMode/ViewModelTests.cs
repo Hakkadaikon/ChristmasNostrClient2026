@@ -16,8 +16,8 @@ public class ViewModelTests
     sealed class FakeService : INostrTimelineService
     {
         public Subject<ReceivedNote> Subject { get; } = new();
-        public List<long> OlderRequests { get; } = new();
-        public IReadOnlyList<RelayConnection> Relays => Array.Empty<RelayConnection>();
+        public List<long> OlderRequests { get; } = [];
+        public IReadOnlyList<RelayConnection> Relays => [];
         public Observable<ReceivedNote> Notes => Subject;
         public Observable<Profile> Profiles => Observable.Empty<Profile>();
         public void Start() { }
@@ -34,12 +34,12 @@ public class ViewModelTests
 
     sealed class Bus<T> : IPublisher<T>
     {
-        public List<T> Sent { get; } = new();
+        public List<T> Sent { get; } = [];
         public void Publish(T message) => Sent.Add(message);
     }
 
     static ReceivedNote Note(string id, long at, string relay = "yabu.me", bool dup = false) =>
-        new(new NostrEvent(id, new string('a', 64), at, 1, Array.Empty<string[]>(), "本文" + id, ""), relay, dup);
+        new(new NostrEvent(id, new string('a', 64), at, 1, [], "本文" + id, ""), relay, dup);
 
     FakeService service;
     Bus<PostBlownAway> bus;
@@ -58,7 +58,7 @@ public class ViewModelTests
 
     string Order()
     {
-        var ids = new List<string>();
+        List<string> ids = [];
         foreach (var p in timeline.Posts) ids.Add(p.Id);
         return string.Join(",", ids);
     }
@@ -77,7 +77,7 @@ public class ViewModelTests
     [Test]
     public void 吹き飛ばした投稿は再受信しても戻らず_復元で元の位置に戻る()
     {
-        foreach (var (id, at) in new[] { ("a", 100L), ("b", 200L), ("c", 300L) }) timeline.Receive(Note(id, at));
+        foreach (var (id, at) in (ReadOnlySpan<(string, long)>)[("a", 100), ("b", 200), ("c", 300)]) timeline.Receive(Note(id, at));
         Assert.That(timeline.BlowAway("b"), Is.True);
         Assert.That(timeline.BlowAway("b"), Is.False, "同じ投稿は二度吹き飛ばせない");
         timeline.Receive(Note("b", 200, "yabu.me", true));
@@ -186,6 +186,17 @@ public class ViewModelTests
     }
 
     [Test]
+    public void 突きの本数を0に戻せる()
+    {
+        using var settings = new SettingsViewModel(new FakeStore { Saved = new AppSettings { TotalPunches = 98 } });
+        using var karate = new KaratekaViewModel(settings, new Bus<PunchMilestone>());
+        karate.ResetCommand.Execute(Unit.Default);
+        Assert.That(karate.PunchCount.CurrentValue, Is.EqualTo(0));
+        karate.RegisterPunch();
+        Assert.That(karate.PunchCount.CurrentValue, Is.EqualTo(1));
+    }
+
+    [Test]
     public void 設定はファイルに往復保存でき_壊れたファイルは初期値になる()
     {
         var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -197,7 +208,7 @@ public class ViewModelTests
             store.Save(new AppSettings { PunchesPerSecond = 8.5f, TotalPunches = 12346 });
             Assert.That(store.Load().PunchesPerSecond, Is.EqualTo(8.5f));
             Assert.That(store.Load().TotalPunches, Is.EqualTo(12346));
-            System.IO.File.WriteAllBytes(path, new byte[] { 200, 1, 2 });
+            System.IO.File.WriteAllBytes(path, [200, 1, 2]);
             Assert.That(store.Load().PunchesPerSecond, Is.EqualTo(new AppSettings().PunchesPerSecond));
         }
         finally

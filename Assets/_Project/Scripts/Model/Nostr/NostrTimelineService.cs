@@ -23,35 +23,26 @@ public interface INostrTimelineService : IDisposable
 }
 
 /// <summary>全リレーを束ね、重複排除と署名検証をして流す。投稿者のプロフィールもまとめて取り寄せる。</summary>
-public sealed class NostrTimelineService : INostrTimelineService
+public sealed class NostrTimelineService(ILogger<NostrTimelineService> logger) : INostrTimelineService
 {
-    public static readonly Uri[] DefaultRelays =
-    {
-        new("wss://yabu.me"),
-        new("wss://relay-jp.nostr.wirednet.jp"),
-    };
-
     const int MaxSeen = 20000;
     static readonly TimeSpan ProfileInterval = TimeSpan.FromMilliseconds(400);
     static readonly TimeSpan MaxFuture = TimeSpan.FromMinutes(5);
 
-    readonly ILogger<NostrTimelineService> logger;
-    readonly RelayConnection[] relays;
+    readonly RelayConnection[] relays =
+    [
+        new(new("wss://yabu.me"), logger),
+        new(new("wss://relay-jp.nostr.wirednet.jp"), logger),
+    ];
     readonly CancellationTokenSource cts = new();
     readonly object gate = new();
-    readonly HashSet<string> seen = new();
+    readonly HashSet<string> seen = [];
     readonly Queue<string> seenOrder = new();
     readonly Subject<ReceivedNote> notes = new();
     readonly Subject<Profile> profiles = new();
     readonly ProfileRequestQueue profileQueue = new();
     readonly CompositeDisposable subscriptions = new();
     bool started, disposed;
-
-    public NostrTimelineService(ILogger<NostrTimelineService> logger)
-    {
-        this.logger = logger;
-        relays = DefaultRelays.AsValueEnumerable().Select(x => new RelayConnection(x, logger)).ToArray();
-    }
 
     public IReadOnlyList<RelayConnection> Relays => relays;
     public Observable<ReceivedNote> Notes => notes;

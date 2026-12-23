@@ -109,7 +109,7 @@ public sealed class TimelineView : MonoBehaviour
             visible.Add(post);
             if (!active.TryGetValue(post, out var card))
             {
-                card = pool.Count > 0 ? pool.Pop() : Instantiate(cardPrefab, transform);
+                card = pool.TryPop(out var spare) ? spare : Instantiate(cardPrefab, transform);
                 card.Bind(post, slot.Height, Fonts.Main, avatars);
                 // 新着は上から、過去の投稿はその場に現れる
                 card.Top = slot.Index == 0 && wasAtTop ? slot.Top + slot.Height : slot.Top;

@@ -23,7 +23,7 @@ public sealed class PostViewModel
         CreatedAtUnix = ev.CreatedAt;
         CreatedAt = DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(ev.CreatedAt, 0, 253402300799));
         var npub = Bech32.ToNpub(ev.PubKey);
-        npubLabel = (npub.Length > 20 ? $"{npub[..12]}…{npub[^5..]}" : npub);
+        npubLabel = npub.Length > 20 ? $"{npub[..12]}…{npub[^5..]}" : npub;
         authorName = new(npubLabel);
         body = ContentFormatter.Format(ev.Content);
         contentWarning = ev.ContentWarning;
@@ -44,7 +44,7 @@ public sealed class PostViewModel
     public ReadOnlyReactiveProperty<bool> IsExpanded => isExpanded;
 
     /// <summary>閲覧注意の投稿は、開くまで本文を伏せる。</summary>
-    public string DisplayBody => contentWarning != null && !isExpanded.Value
+    public string DisplayBody => contentWarning is not null && !isExpanded.Value
         ? $"【閲覧注意】{contentWarning}\n右クリックで表示"
         : body;
 

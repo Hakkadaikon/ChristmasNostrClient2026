@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using TMPro;
@@ -12,6 +13,7 @@ using UnityEngine.UI;
 using XmasNostr.Editor.Karateka;
 using XmasNostr.View;
 using XmasNostr.View.Karateka;
+using Object = UnityEngine.Object;
 
 namespace XmasNostr.Editor;
 
@@ -22,7 +24,7 @@ public static class SceneBuilder
     static readonly Vector3 TimelineOrigin = new(-1.9f, 1.72f, 0);
 
     static Material snow, wood, bark, leaf, gold, warmLight, paper, coal, carrot, red, white, glass, flake;
-    static readonly Color[] BulbColors = { new(1, 0.16f, 0.1f), new(1, 0.72f, 0.18f), new(0.2f, 1, 0.35f), new(0.25f, 0.5f, 1), new(1, 0.35f, 0.75f) };
+    static readonly Color[] BulbColors = [new(1, 0.16f, 0.1f), new(1, 0.72f, 0.18f), new(0.2f, 1, 0.35f), new(0.25f, 0.5f, 1), new(1, 0.35f, 0.75f)];
 
     [MenuItem("Tools/クリスマスNostr/シーンを再生成")]
     public static void BuildMenu()
@@ -55,7 +57,7 @@ public static class SceneBuilder
 
         Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
         EditorSceneManager.SaveScene(scene, ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        EditorBuildSettings.scenes = [new(ScenePath, true)];
         AssetDatabase.SaveAssets();
         Debug.Log("[SceneBuilder] done");
     }
@@ -211,7 +213,7 @@ public static class SceneBuilder
             int x = random.Next(1, w - 1), y = random.Next(h / 2 + 14, h - 1);
             var b = Mathf.Pow((float)random.NextDouble(), 3.5f) * 0.95f + 0.1f;
             px[y * w + x] += new Color(b, b, b * 1.1f);
-            if (b > 0.7f) foreach (var o in new[] { -1, 1, -w, w }) px[y * w + x + o] += new Color(b, b, b) * 0.3f;
+            if (b > 0.7f) foreach (var o in (ReadOnlySpan<int>)[-1, 1, -w, w]) px[y * w + x + o] += new Color(b, b, b) * 0.3f;
         }
         sky.SetPixels(px);
         var skybox = new Material(Shader.Find("Skybox/Panoramic"));
@@ -235,7 +237,7 @@ public static class SceneBuilder
         const int n = 160;
         var v = new Vector3[(n + 1) * (n + 1)];
         var uv = new Vector2[v.Length];
-        var tri = new List<int>();
+        List<int> tri = [];
         for (var i = 0; i <= n; i++)
             for (var j = 0; j <= n; j++)
             {
@@ -244,9 +246,9 @@ public static class SceneBuilder
                 var k = i * (n + 1) + j;
                 v[k] = new Vector3(x, GroundHeight(x, z), z);
                 uv[k] = new Vector2(x, z) * 0.22f;
-                if (i < n && j < n) tri.AddRange(new[] { k, k + n + 1, k + n + 2, k, k + n + 2, k + 1 });
+                if (i < n && j < n) tri.AddQuad(k, k + n + 1, k + n + 2, k + 1);
             }
-        var ground = new Mesh { indexFormat = IndexFormat.UInt32, vertices = v, uv = uv, triangles = tri.ToArray() };
+        var ground = new Mesh { indexFormat = IndexFormat.UInt32, vertices = v, uv = uv, triangles = [.. tri] };
         ground.RecalculateNormals();
         ground.RecalculateTangents();
         var g = Part("Ground", root, SaveMesh("Ground", ground), snow, Vector3.zero);
@@ -258,13 +260,13 @@ public static class SceneBuilder
         // もみの木: 枝の段 + 段ごとの雪
         Mesh Branches(bool snowy)
         {
-            var parts = new List<CombineInstance>();
+            List<CombineInstance> parts = [];
             for (var i = 0; i < 6; i++)
             {
                 float r = Mathf.Lerp(1.15f, 0.28f, i / 5f), y = 0.55f + i * 0.52f, height = Mathf.Lerp(1.05f, 0.75f, i / 5f);
-                var profile = snowy
-                    ? new[] { new Vector2(r * 0.90f, y + 0.045f), new Vector2(r * 0.93f, y + 0.10f), new Vector2(r * 0.55f, y + height * 0.46f), new Vector2(r * 0.26f, y + height * 0.74f) }
-                    : new[] { new Vector2(0.05f, y + 0.12f), new Vector2(r, y), new Vector2(r * 0.97f, y + 0.05f), new Vector2(r * 0.5f, y + height * 0.48f), new Vector2(0.01f, y + height) };
+                Vector2[] profile = snowy
+                    ? [new(r * 0.90f, y + 0.045f), new(r * 0.93f, y + 0.10f), new(r * 0.55f, y + height * 0.46f), new(r * 0.26f, y + height * 0.74f)]
+                    : [new(0.05f, y + 0.12f), new(r, y), new(r * 0.97f, y + 0.05f), new(r * 0.5f, y + height * 0.48f), new(0.01f, y + height)];
                 parts.Add(new CombineInstance { mesh = MeshFactory.Lathe(profile, 28, 0.12f), transform = Matrix4x4.Rotate(Quaternion.Euler(0, i * 41, 0)) });
             }
             var mesh = new Mesh();
@@ -273,7 +275,7 @@ public static class SceneBuilder
         }
         var branches = SaveMesh("TreeBranches", Branches(false));
         var treeSnow = SaveMesh("TreeSnow", Branches(true));
-        var trunk = SaveMesh("TreeTrunk", MeshFactory.Lathe(new[] { new Vector2(0.16f, -0.3f), new Vector2(0.13f, 0.8f) }, 12));
+        var trunk = SaveMesh("TreeTrunk", MeshFactory.Lathe([new(0.16f, -0.3f), new(0.13f, 0.8f)], 12));
         Transform Tree(Vector3 at, float scale, float yaw)
         {
             var t = new GameObject("Tree").transform;
@@ -323,7 +325,7 @@ public static class SceneBuilder
         var box = SaveMesh("CabinBox", MeshFactory.Board(3.4f, 1.9f, 2.6f, 0.05f));
         var roof = SaveMesh("CabinRoof", MeshFactory.Board(4.0f, 2.1f, 0.24f, 0.1f));
         var window = SaveMesh("CabinWindow", MeshFactory.Board(0.62f, 0.72f, 0.06f, 0.04f));
-        foreach (var (at, yaw, s) in new[] { (new Vector3(-10.5f, 0, 12), -22f, 1.25f), (new Vector3(13.5f, 0, 17), 26f, 1.35f), (new Vector3(-1.5f, 0, 24), 5f, 1.4f) })
+        foreach (var (at, yaw, s) in (ReadOnlySpan<(Vector3, float, float)>)[(new(-10.5f, 0, 12), -22, 1.25f), (new(13.5f, 0, 17), 26, 1.35f), (new(-1.5f, 0, 24), 5, 1.4f)])
         {
             var c = new GameObject("Cabin").transform;
             c.SetParent(root, false);
@@ -338,11 +340,11 @@ public static class SceneBuilder
         }
 
         // 手前の吹きだまりと贈り物
-        foreach (var (at, s) in new[] { (new Vector3(-7.4f, -0.25f, -2.6f), 2.6f), (new Vector3(7.8f, -0.3f, -1.8f), 2.8f), (new Vector3(-6.6f, -0.2f, 3.6f), 2.2f) })
+        foreach (var (at, s) in (ReadOnlySpan<(Vector3, float)>)[(new(-7.4f, -0.25f, -2.6f), 2.6f), (new(7.8f, -0.3f, -1.8f), 2.8f), (new(-6.6f, -0.2f, 3.6f), 2.2f)])
             Part("Drift", root, lump, snow, at, new Vector3(s * 1.5f, s * 0.55f, s));
         var gift = SaveMesh("Gift", MeshFactory.Board(0.6f, 0.5f, 0.6f, 0.03f));
         var ribbon = SaveMesh("GiftRibbon", MeshFactory.Board(0.13f, 0.52f, 0.62f, 0.01f));
-        var giftColors = new[] { red, leaf, paper, gold };
+        Material[] giftColors = [red, leaf, paper, gold];
         for (var i = 0; i < 7; i++)
         {
             var at = new Vector3(3.6f + i * 0.62f, 0.22f, 3.4f + (i % 3) * 0.35f);
@@ -363,19 +365,19 @@ public static class SceneBuilder
 
     static Mesh Star()
     {
-        var v = new List<Vector3>();
-        var t = new List<int>();
+        List<Vector3> v = [];
+        List<int> t = [];
         for (var i = 0; i < 10; i++)
         {
             Vector3 P(int k) { var r = k % 2 == 0 ? 0.5f : 0.21f; var a = (90 + k * 36) * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0); }
-            foreach (var z in new[] { -0.13f, 0.13f })
+            foreach (var z in (ReadOnlySpan<float>)[-0.13f, 0.13f])
             {
                 var n = v.Count;
-                v.AddRange(new[] { new Vector3(0, 0, z), z < 0 ? P(i + 1) : P(i), z < 0 ? P(i) : P(i + 1) });
-                t.AddRange(new[] { n, n + 1, n + 2 });
+                v.AddRange([new(0, 0, z), z < 0 ? P(i + 1) : P(i), z < 0 ? P(i) : P(i + 1)]);
+                t.AddTriangle(n, n + 1, n + 2);
             }
         }
-        var mesh = new Mesh { vertices = v.ToArray(), triangles = t.ToArray(), uv = new Vector2[v.Count] };
+        var mesh = new Mesh { vertices = [.. v], triangles = [.. t], uv = new Vector2[v.Count] };
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         return mesh;
@@ -420,13 +422,13 @@ public static class SceneBuilder
         card.ornamentRoot.SetParent(root.transform, false);
         var ball = SaveMesh("OrnamentBall", MeshFactory.LumpySphere(24, 0, 1, 0));
         card.ornament = Part("Ball", card.ornamentRoot, ball, glass, Vector3.zero, Vector3.one * 0.5f).GetComponent<Renderer>();
-        var cap = SaveMesh("OrnamentCap", MeshFactory.Lathe(new[] { new Vector2(0.07f, 0), new Vector2(0.07f, 0.07f), new Vector2(0.001f, 0.075f) }, 12));
+        var cap = SaveMesh("OrnamentCap", MeshFactory.Lathe([new(0.07f, 0), new(0.07f, 0.07f), new(0.001f, 0.075f)], 12));
         Part("Cap", card.ornamentRoot, cap, gold, new Vector3(0, 0.235f, 0));
 
         // プロフィール画像がある人は、オーナメントの代わりに丸い額縁を掛ける
         var picture = AssetUtil.Lit("Avatar", Color.white, 0.12f, map: Texture2D.whiteTexture);
         card.avatar = Part("Avatar", card.ornamentRoot, SaveMesh("AvatarDisc", MeshFactory.AvatarDisc(0.29f, 48)), picture, new Vector3(0, -0.03f, -0.01f)).GetComponent<Renderer>();
-        var circle = new List<Vector3>();
+        List<Vector3> circle = [];
         for (var i = 0; i <= 48; i++) circle.Add(new Vector3(Mathf.Cos(i * Mathf.PI / 24) * 0.295f, Mathf.Sin(i * Mathf.PI / 24) * 0.295f, 0));
         card.avatarRing = Part("AvatarRing", card.ornamentRoot, SaveMesh("AvatarRing", MeshFactory.Tube(circle, _ => 0.028f, 10)), glass, new Vector3(0, -0.03f, 0)).GetComponent<Renderer>();
         card.avatar.gameObject.SetActive(false);
@@ -438,7 +440,7 @@ public static class SceneBuilder
         card.time = Text3D("Time", root.transform, 1.4f, new Color(0.40f, 0.34f, 0.31f), TextAlignmentOptions.TopRight, new Vector2(1, 1), new Vector2(1.5f, 0.3f));
         card.body = Text3D("Body", root.transform, 2.15f, ink, TextAlignmentOptions.TopLeft, new Vector2(0, 1), new Vector2(PostCard.TextWidth, 1));
         StyleBody(card.body);
-        foreach (var t in new[] { card.author, card.relays, card.time }) t.textWrappingMode = TextWrappingModes.NoWrap;
+        foreach (var t in (ReadOnlySpan<TextMeshPro>)[card.author, card.relays, card.time]) t.textWrappingMode = TextWrappingModes.NoWrap;
         card.author.overflowMode = TextOverflowModes.Ellipsis; // 長い名前がリレー名に重ならないように
         root.SetActive(false);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, AssetUtil.Root + "/PostCard.prefab");
@@ -464,8 +466,8 @@ public static class SceneBuilder
         var frame = new GameObject("Frame").transform;
         frame.SetParent(root, false);
         float half = PostCard.Width * 0.5f + 0.22f, top = view.regionHeight + 0.24f;
-        var pole = SaveMesh("Pole", MeshFactory.Lathe(new[] { new Vector2(0.13f, -1.9f), new Vector2(0.11f, top + 0.1f), new Vector2(0.001f, top + 0.12f) }, 14));
-        foreach (var s in new[] { -1, 1 })
+        var pole = SaveMesh("Pole", MeshFactory.Lathe([new(0.13f, -1.9f), new(0.11f, top + 0.1f), new(0.001f, top + 0.12f)], 14));
+        foreach (var s in (ReadOnlySpan<int>)[-1, 1])
         {
             Part("Pole", frame, pole, wood, new Vector3(s * half, 0, 0.12f));
             Part("PoleSnow", frame, lump, snow, new Vector3(s * half, top + 0.13f, 0.12f), new Vector3(0.36f, 0.24f, 0.36f));
@@ -476,7 +478,7 @@ public static class SceneBuilder
 
         // 電飾
         var bulbs = Bulbs();
-        var wire = new List<Vector3>();
+        List<Vector3> wire = [];
         const int spans = 6, per = 8;
         for (var i = 0; i <= spans * per; i++)
         {
@@ -492,10 +494,10 @@ public static class SceneBuilder
         lantern.SetParent(root, false);
         lantern.localPosition = new Vector3(-half - 0.42f, 1.0f, -0.2f);
         Part("Glow", lantern, sphere, warmLight, Vector3.zero, new Vector3(0.2f, 0.28f, 0.2f), shadows: false);
-        var lampTop = SaveMesh("LampTop", MeshFactory.Lathe(new[] { new Vector2(0.21f, 0.18f), new Vector2(0.2f, 0.21f), new Vector2(0.02f, 0.36f) }, 6));
+        var lampTop = SaveMesh("LampTop", MeshFactory.Lathe([new(0.21f, 0.18f), new(0.2f, 0.21f), new(0.02f, 0.36f)], 6));
         Part("Top", lantern, lampTop, coal, Vector3.zero);
-        Part("Bottom", lantern, SaveMesh("LampBottom", MeshFactory.Lathe(new[] { new Vector2(0.17f, -0.22f), new Vector2(0.17f, -0.17f), new Vector2(0.001f, -0.165f) }, 6)), coal, Vector3.zero);
-        Part("Arm", lantern, SaveMesh("LampArm", MeshFactory.Tube(new[] { new Vector3(0, 0.34f, 0), new Vector3(0, 0.5f, 0), new Vector3(0.2f, 0.58f, 0.1f), new Vector3(0.44f, 0.56f, 0.3f) }, _ => 0.018f, 8)), coal, Vector3.zero);
+        Part("Bottom", lantern, SaveMesh("LampBottom", MeshFactory.Lathe([new(0.17f, -0.22f), new(0.17f, -0.17f), new(0.001f, -0.165f)], 6)), coal, Vector3.zero);
+        Part("Arm", lantern, SaveMesh("LampArm", MeshFactory.Tube([new(0, 0.34f, 0), new(0, 0.5f, 0), new(0.2f, 0.58f, 0.1f), new(0.44f, 0.56f, 0.3f)], _ => 0.018f, 8)), coal, Vector3.zero);
     }
 
     // ---- 雪だるま ----
@@ -517,7 +519,7 @@ public static class SceneBuilder
         for (var i = 0; i < 3; i++) Part("Button", body, sphere, coal, new Vector3(0, 1.20f + i * 0.19f, -0.475f - (i == 1 ? 0.035f : 0)), Vector3.one * 0.092f);
 
         // マフラー
-        var ring = new List<Vector3>();
+        List<Vector3> ring = [];
         for (var i = 0; i <= 40; i++) { var a = i / 40f * Mathf.PI * 2; ring.Add(new Vector3(Mathf.Cos(a) * 0.36f, 1.80f + Mathf.Sin(a * 2) * 0.015f, Mathf.Sin(a) * 0.36f)); }
         Part("Scarf", body, SaveMesh("Scarf", MeshFactory.Tube(ring, _ => 0.095f, 12)), red, Vector3.zero);
         Part("ScarfTail", body, SaveMesh("ScarfTail", MeshFactory.Board(0.2f, 0.58f, 0.06f, 0.05f)), red, new Vector3(-0.23f, 1.52f, -0.47f), rotation: Quaternion.Euler(-8, 12, -9));
@@ -526,19 +528,19 @@ public static class SceneBuilder
         head.SetParent(body, false);
         head.localPosition = new Vector3(0, 2.14f, 0);
         Part("Ball", head, fine, snow, Vector3.zero, new Vector3(0.82f, 0.77f, 0.82f), Quaternion.Euler(0, 200, 0));
-        foreach (var s in new[] { -1, 1 })
+        foreach (var s in (ReadOnlySpan<int>)[-1, 1])
         {
             Part("Eye", head, sphere, coal, new Vector3(s * 0.145f, 0.075f, -0.365f), new Vector3(0.085f, 0.105f, 0.06f));
             Part("Glint", head, sphere, white, new Vector3(s * 0.145f - 0.018f, 0.105f, -0.392f), Vector3.one * 0.024f, shadows: false);
             Part("Cheek", head, sphere, red, new Vector3(s * 0.235f, -0.055f, -0.305f), new Vector3(0.11f, 0.07f, 0.03f), Quaternion.Euler(0, s * -38, 0), false);
         }
         for (var i = -2; i <= 2; i++) Part("Mouth", head, sphere, coal, new Vector3(i * 0.058f, -0.165f + i * i * 0.0125f, -0.352f + i * i * 0.008f), Vector3.one * 0.043f);
-        Part("Nose", head, SaveMesh("Carrot", MeshFactory.Lathe(new[] { new Vector2(0.058f, 0), new Vector2(0.05f, 0.1f), new Vector2(0.032f, 0.24f), new Vector2(0.003f, 0.38f) }, 14, 0.05f)), carrot, new Vector3(0, -0.01f, -0.37f), rotation: Quaternion.Euler(-92, 0, 0));
+        Part("Nose", head, SaveMesh("Carrot", MeshFactory.Lathe([new(0.058f, 0), new(0.05f, 0.1f), new(0.032f, 0.24f), new(0.003f, 0.38f)], 14, 0.05f)), carrot, new Vector3(0, -0.01f, -0.37f), rotation: Quaternion.Euler(-92, 0, 0));
 
         // サンタ帽
-        var hat = new List<Vector3> { new(0, 0.24f, 0), new(0, 0.42f, 0.01f), new(0.03f, 0.60f, 0.02f), new(0.12f, 0.73f, 0.02f), new(0.26f, 0.74f, 0), new(0.35f, 0.64f, -0.02f) };
+        List<Vector3> hat = [new(0, 0.24f, 0), new(0, 0.42f, 0.01f), new(0.03f, 0.60f, 0.02f), new(0.12f, 0.73f, 0.02f), new(0.26f, 0.74f, 0), new(0.35f, 0.64f, -0.02f)];
         Part("Hat", head, SaveMesh("SantaHat", MeshFactory.Tube(hat, f => Mathf.Lerp(0.335f, 0.03f, Mathf.Pow(f, 0.8f)), 20)), red, Vector3.zero);
-        var brim = new List<Vector3>();
+        List<Vector3> brim = [];
         for (var i = 0; i <= 36; i++) { var a = i / 36f * Mathf.PI * 2; brim.Add(new Vector3(Mathf.Cos(a) * 0.325f, 0.25f, Mathf.Sin(a) * 0.325f)); }
         Part("Brim", head, SaveMesh("HatBrim", MeshFactory.Tube(brim, _ => 0.072f, 10)), white, Vector3.zero);
         Part("Pompom", head, lump, white, new Vector3(0.365f, 0.59f, -0.02f), Vector3.one * 0.17f);
@@ -550,13 +552,13 @@ public static class SceneBuilder
             t.SetParent(body, false);
             t.localPosition = new Vector3(s * 0.44f, 1.5f, -0.05f);
             t.localRotation = Quaternion.Euler(0, 0, s * up);
-            var bark3 = MeshFactory.Tube(new[] { Vector3.zero, new Vector3(s * 0.3f, 0.03f, -0.03f), new Vector3(s * 0.62f, 0, -0.05f) }, f => Mathf.Lerp(0.034f, 0.02f, f), 8);
+            var bark3 = MeshFactory.Tube([Vector3.zero, new(s * 0.3f, 0.03f, -0.03f), new(s * 0.62f, 0, -0.05f)], f => Mathf.Lerp(0.034f, 0.02f, f), 8);
             Part("Branch", t, SaveMesh(name + "Branch", bark3), bark, Vector3.zero);
             var k = 0;
-            foreach (var a in new[] { -35f, 5f, 42f })
+            foreach (var a in (ReadOnlySpan<float>)[-35f, 5f, 42f])
             {
                 var d = Quaternion.Euler(0, 0, a) * new Vector3(s * 0.17f, 0, 0);
-                Part("Finger", t, SaveMesh($"{name}Finger{k++}", MeshFactory.Tube(new[] { new Vector3(s * 0.6f, 0, -0.05f), new Vector3(s * 0.6f, 0, -0.05f) + d }, f => Mathf.Lerp(0.018f, 0.008f, f), 6)), bark, Vector3.zero);
+                Part("Finger", t, SaveMesh($"{name}Finger{k++}", MeshFactory.Tube([new Vector3(s * 0.6f, 0, -0.05f), new Vector3(s * 0.6f, 0, -0.05f) + d], f => Mathf.Lerp(0.018f, 0.008f, f), 6)), bark, Vector3.zero);
             }
             return t;
         }
@@ -567,7 +569,7 @@ public static class SceneBuilder
         var bubble = view.bubble = new GameObject("SpeechBubble").transform;
         bubble.position = new Vector3(4.75f, 3.42f, 0.3f);
         view.bubbleBoard = Part("Board", bubble, null, paper, Vector3.zero, shadows: false).GetComponent<MeshFilter>();
-        Part("Tail", bubble, SaveMesh("BubbleTail", MeshFactory.Lathe(new[] { new Vector2(0.002f, -0.3f), new Vector2(0.14f, 0.06f) }, 4)), paper, new Vector3(-0.35f, 0, 0), new Vector3(1, 1, 0.3f), shadows: false);
+        Part("Tail", bubble, SaveMesh("BubbleTail", MeshFactory.Lathe([new(0.002f, -0.3f), new(0.14f, 0.06f)], 4)), paper, new Vector3(-0.35f, 0, 0), new Vector3(1, 1, 0.3f), shadows: false);
         view.speech = Text3D("Speech", bubble, 2.05f, new Color(0.13f, 0.17f, 0.26f), TextAlignmentOptions.TopLeft, new Vector2(0.5f, 0.5f), new Vector2(3.8f, 1));
         view.speech.textWrappingMode = TextWrappingModes.Normal;
         view.speech.lineSpacing = 6;
@@ -588,18 +590,15 @@ public static class SceneBuilder
         col.center = new Vector3(0, 0.85f, 0); col.height = 1.7f; col.radius = 0.32f;
         view.rig = model.GetComponent<KaratekaRig>();
         view.cam = cam;
-        view.course = new Vector3[] { new(-6.5f, 0, -0.4f), new(-4.0f, 0, -1.15f), new(-0.8f, 0, -1.3f), new(2.2f, 0, -1.2f), new(5.2f, 0, -1.2f), new(6.8f, 0, 0.5f), new(4.6f, 0, 2.2f), new(0.6f, 0, 1.9f), new(-3.4f, 0, 2.2f), new(-6.9f, 0, 1.2f) };
+        view.course = [new(-6.5f, 0, -0.4f), new(-4.0f, 0, -1.15f), new(-0.8f, 0, -1.3f), new(2.2f, 0, -1.2f), new(5.2f, 0, -1.2f), new(6.8f, 0, 0.5f), new(4.6f, 0, 2.2f), new(0.6f, 0, 1.9f), new(-3.4f, 0, 2.2f), new(-6.9f, 0, 1.2f)];
         view.counter = Text3D("Counter", root.transform, 3.4f, new Color(1f, 0.86f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(4, 0.6f));
         view.counter.fontStyle = FontStyles.Bold;
         view.footSnow = Puff("FootSnow", root.transform, 0.9f, 0.10f, 0.5f, 1.0f);
         view.fistAir = Puff("FistAir", root.transform, 2.6f, 0.07f, 0.28f, 0);
     }
 
-    static Texture2D softDot;
-
     static ParticleSystem Puff(string name, Transform parent, float speed, float size, float life, float gravity)
     {
-        softDot ??= SoftDot();
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         var ps = go.AddComponent<ParticleSystem>();
@@ -624,12 +623,12 @@ public static class SceneBuilder
         fade.enabled = true;
         fade.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 1, 1, 0));
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial = Particle("SnowPuff", softDot, new Color(0.95f, 0.98f, 1f, 0.95f));
+        r.sharedMaterial = Particle("SnowPuff", SoftDot, new Color(0.95f, 0.98f, 1f, 0.95f));
         r.shadowCastingMode = ShadowCastingMode.Off;
         return ps;
     }
 
-    static Texture2D SoftDot() => AssetUtil.SaveTexture("SoftDot.png", 64, 64, (u, v) =>
+    static Texture2D SoftDot => field != null ? field : field = AssetUtil.SaveTexture("SoftDot.png", 64, 64, (u, v) =>
     {
         var r = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2;
         return new Color(1, 1, 1, Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.25f, 1, r)));
@@ -639,7 +638,6 @@ public static class SceneBuilder
 
     static void BuildSnowfall(Transform cam)
     {
-        softDot ??= SoftDot();
         var root = new GameObject("Snowfall");
         var view = root.AddComponent<SnowfallView>();
         ParticleSystem Layer(string name, Vector3 center, Vector3 size, float fall, float sizeMin, float sizeMax, float life, int max)
@@ -682,7 +680,7 @@ public static class SceneBuilder
             return ps;
         }
 
-        var dots = Particle("SnowDot", softDot, new Color(0.93f, 0.96f, 1f, 0.9f));
+        var dots = Particle("SnowDot", SoftDot, new Color(0.93f, 0.96f, 1f, 0.9f));
         var far = Layer("Far", new Vector3(0, 17, 22), new Vector3(60, 1, 34), 1.35f, 0.07f, 0.15f, 13, 4200);
         far.GetComponent<ParticleSystemRenderer>().sharedMaterial = dots;
         var middle = Layer("Middle", new Vector3(0, 9.6f, 1.5f), new Vector3(22, 1, 11), 1.0f, 0.035f, 0.085f, 10, 1900);
@@ -703,8 +701,8 @@ public static class SceneBuilder
         r.alignment = ParticleSystemRenderSpace.World;
         r.sharedMaterial = flake;
 
-        view.layers = new[] { far, middle, near };
-        view.maxRates = new[] { 4200 / 13f, 1900 / 10f, 420 / 10.5f };
+        view.layers = [far, middle, near];
+        view.maxRates = [4200 / 13f, 1900 / 10f, 420 / 10.5f];
     }
 
     static void BuildThrower(Camera cam)

@@ -61,7 +61,7 @@ public sealed record NostrEvent(
     {
         reader.Read();
         value = reader.TokenType is JsonTokenType.String or JsonTokenType.Null ? reader.GetString() ?? "" : null;
-        return value != null;
+        return value is not null;
     }
 
     static bool TryReadTags(ref Utf8JsonReader reader, out string[][] tags)
@@ -79,9 +79,9 @@ public sealed record NostrEvent(
                 if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.Null)) return false;
                 items.Add(reader.GetString() ?? "");
             }
-            (all ??= []).Add(items.Count == 0 ? [] : items.ToArray());
+            (all ??= []).Add(items.Count == 0 ? [] : [.. items]);
         }
-        tags = all is null ? [] : all.ToArray();
+        tags = all is null ? [] : [.. all];
         return true;
     }
 

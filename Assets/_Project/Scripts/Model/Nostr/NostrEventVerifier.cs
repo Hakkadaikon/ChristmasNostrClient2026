@@ -58,18 +58,10 @@ public static class NostrEventVerifier
     }
 
     /// <summary>NIP-01 の正規形 [0,pubkey,created_at,kind,tags,content] を、文字列を経由せず UTF-8 で書く。</summary>
-    ref struct CanonicalWriter
+    ref struct CanonicalWriter(Span<byte> buffer, bool escapeControlChars)
     {
-        readonly Span<byte> buffer;
-        readonly bool escapeControlChars;
+        readonly Span<byte> buffer = buffer; // ref 構造体の引数は、フィールドに移さないとメソッドから使えない
         int position;
-
-        public CanonicalWriter(Span<byte> buffer, bool escapeControlChars)
-        {
-            this.buffer = buffer;
-            this.escapeControlChars = escapeControlChars;
-            position = 0;
-        }
 
         public readonly ReadOnlySpan<byte> Written => buffer[..position];
 
@@ -131,7 +123,7 @@ public static class NostrEventVerifier
             for (var i = 0; i < value.Length; i++)
             {
                 var c = value[i];
-                if (c >= 0x20 && c != '"' && c != '\\') continue;
+                if (c is >= ' ' and not ('"' or '\\')) continue;
                 var escape = c switch
                 {
                     '"' or '\\' => (byte)c,

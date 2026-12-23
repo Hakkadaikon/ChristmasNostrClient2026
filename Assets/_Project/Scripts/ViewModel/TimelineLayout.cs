@@ -66,7 +66,7 @@ public sealed class TimelineLayout(float regionHeight, float gap)
             if (bottom < regionHeight && top > 0)
             {
                 if (Visible.Count == 0) firstVisible = i;
-                Visible.Add(new Slot(i, top, height));
+                Visible.Add(new(i, top, height));
             }
             top = bottom - gap;
             if (top > 0) continue;

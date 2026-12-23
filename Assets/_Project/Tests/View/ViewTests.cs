@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -5,6 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using XmasNostr.View;
 using XmasNostr.View.Karateka;
+using Object = UnityEngine.Object;
 
 namespace XmasNostr.Tests.View;
 
@@ -130,7 +132,7 @@ public class KaratekaTests
     public void 拳を握っている()
     {
         poser.Apply(0, 0, 0, 0.9f);
-        foreach (var finger in new[] { "index", "middle", "ring", "pinky" })
+        foreach (var finger in (ReadOnlySpan<string>)["index", "middle", "ring", "pinky"])
         {
             var hand = Bone("hand_r").position;
             var knuckle = Bone(finger + "_01_r").position;
@@ -142,11 +144,11 @@ public class KaratekaTests
     [Test]
     public void 構えも走りも足が地面にめり込まない()
     {
-        foreach (var run in new[] { 0f, 0.5f, 1f })
+        foreach (var run in (ReadOnlySpan<float>)[0f, 0.5f, 1f])
             for (var stride = 0f; stride < 1; stride += 0.05f)
             {
                 poser.Apply(run, stride, 5, stride * 3);
-                foreach (var s in new[] { "l", "r" })
+                foreach (var s in (ReadOnlySpan<string>)["l", "r"])
                 {
                     var foot = rig.transform.InverseTransformPoint(Bone("foot_" + s).position);
                     Assert.That(foot.y, Is.GreaterThan(rig.AnkleHeight - 0.02f), $"run={run} stride={stride:F2} {s}");

@@ -140,7 +140,7 @@ public sealed class RelayConnection(Uri uri, ILogger logger) : IDisposable
                 }
                 var finished = Handle(whole ? buffer.AsSpan(0, result.Count) : message.GetBuffer().AsSpan(0, (int)message.Length));
                 message.SetLength(0);
-                if (finished != null) await SendAsync($$"""["CLOSE","{{finished}}"]""", ct).ConfigureAwait(false);
+                if (finished is not null) await SendAsync($$"""["CLOSE","{{finished}}"]""", ct).ConfigureAwait(false);
             }
         }
         finally

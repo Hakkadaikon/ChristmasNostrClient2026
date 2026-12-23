@@ -23,9 +23,9 @@ public static class KaratekaBuilder
     public static GameObject Build()
     {
         var targets = new Dictionary<string, float> { ["asian-male-young"] = 1 - Age, ["asian-male-old"] = Age };
-        foreach (var (age, a) in new[] { ("young", 1 - Age), ("old", Age) })
-            foreach (var (muscle, m) in new[] { ("averagemuscle", 1 - Muscle), ("maxmuscle", Muscle) })
-                foreach (var (weight, w) in new[] { ("averageweight", 1 - Weight), ("maxweight", Weight) })
+        foreach (var (age, a) in (ReadOnlySpan<(string, float)>)[("young", 1 - Age), ("old", Age)])
+            foreach (var (muscle, m) in (ReadOnlySpan<(string, float)>)[("averagemuscle", 1 - Muscle), ("maxmuscle", Muscle)])
+                foreach (var (weight, w) in (ReadOnlySpan<(string, float)>)[("averageweight", 1 - Weight), ("maxweight", Weight)])
                     targets[$"universal-male-{age}-{muscle}-{weight}"] = a * m * w;
         h = SourceHuman.Load(Path.GetFullPath("ModelSource/MPFB2"), targets);
 
@@ -36,22 +36,19 @@ public static class KaratekaBuilder
         var body = h.Groups["body"];
         var jacket = BuildJacket();
         var pants = BuildPants();
-        var gi = new List<Vtx[]>(jacket);
-        gi.AddRange(pants);
+        List<Vtx[]> gi = [.. jacket, .. pants];
         foreach (var t in gi) // 布目の大きさを全身で揃える
             for (var i = 0; i < 3; i++) t[i].Uv = new Vector2(t[i].P.x + t[i].P.z * 0.7f, t[i].P.y + t[i].P.z * 0.4f) * 4;
 
         var skin = Surface.Clip(body, v => Mathf.Max(NeckOpening(v.P) + 0.03f, Mathf.Max(ArmAlong(v.P) - 0.28f * ForearmLength, 0) > 0 ? ArmAlong(v.P) - 0.28f * ForearmLength : -1, PantsHem + 0.05f - v.P.y));
 
-        var projection = new List<Vtx[]>(jacket);
-        projection.AddRange(body);
-        var lapels = BuildLapels(projection);
+        var lapels = BuildLapels([.. jacket, .. body]);
         gi.AddRange(lapels);
         var belt = BuildBelt(gi, out var knot);
         var hair = BuildHair(body);
         var eyes = BuildEyes();
 
-        var mesh = AssetUtil.Save(Surface.ToMesh("Karateka", new[] { skin, gi, belt, hair, eyes }, h.BoneHeads), "Karateka.asset");
+        var mesh = AssetUtil.Save(Surface.ToMesh("Karateka", [skin, gi, belt, hair, eyes], h.BoneHeads), "Karateka.asset");
         var materials = CreateMaterials(body);
 
         var root = new GameObject("Karateka");
@@ -92,8 +89,8 @@ public static class KaratekaBuilder
     /// <summary>関節の高さを基準に、標準体型での高さ（骨盤0.056〜頭0.697）を実寸へ写す。</summary>
     static float Y(float v)
     {
-        (float, string)[] map = { (-0.749f, "joint-l-ankle"), (-0.343f, "joint-l-knee"), (0.056f, "joint-pelvis"), (0.1357f, "joint-spine-4"),
-            (0.202f, "joint-spine-3"), (0.277f, "joint-spine-2"), (0.5248f, "joint-l-clavicle"), (0.596f, "joint-neck"), (0.697f, "joint-head") };
+        (float, string)[] map = [(-0.749f, "joint-l-ankle"), (-0.343f, "joint-l-knee"), (0.056f, "joint-pelvis"), (0.1357f, "joint-spine-4"),
+            (0.202f, "joint-spine-3"), (0.277f, "joint-spine-2"), (0.5248f, "joint-l-clavicle"), (0.596f, "joint-neck"), (0.697f, "joint-head")];
         for (var i = 1; i < map.Length; i++)
             if (v <= map[i].Item1 || i == map.Length - 1)
                 return Mathf.LerpUnclamped(h.Joint(map[i - 1].Item2).y, h.Joint(map[i].Item2).y, Mathf.InverseLerp(map[i - 1].Item1, map[i].Item1, v));
@@ -207,11 +204,11 @@ public static class KaratekaBuilder
     static List<Vtx[]> BuildLapels(List<Vtx[]> surface)
     {
         // (首の軸まわりの角度, 高さ)。0度が正面。右前は使わず左身頃を上に重ねる
-        (float, float)[] keys = { (180, 0.612f), (150, 0.610f), (118, 0.608f), (92, 0.603f), (68, 0.578f), (48, 0.52f), (32, 0.45f), (17, 0.385f), (3, 0.325f), (-11, 0.26f), (-21, 0.19f), (-28, 0.105f) };
-        var result = new List<Vtx[]>();
-        foreach (var side in new[] { -1f, 1f })
+        (float, float)[] keys = [(180, 0.612f), (150, 0.610f), (118, 0.608f), (92, 0.603f), (68, 0.578f), (48, 0.52f), (32, 0.45f), (17, 0.385f), (3, 0.325f), (-11, 0.26f), (-21, 0.19f), (-28, 0.105f)];
+        List<Vtx[]> result = [];
+        foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
         {
-            var path = new List<(float, float)>();
+            List<(float, float)> path = [];
             const int steps = 72;
             for (var i = 0; i <= steps; i++)
             {
@@ -229,7 +226,7 @@ public static class KaratekaBuilder
     static List<Vtx[]> BuildBelt(List<Vtx[]> gi, out Vtx knot)
     {
         var z = h.Joint("joint-spine-4").z;
-        var path = new List<(float, float)>();
+        List<(float, float)> path = [];
         for (var i = 0; i <= 72; i++) path.Add((i * 5 - 180, BeltY + 0.012f * Mathf.Cos(i * 5 * Mathf.Deg2Rad)));
         Surface.Raycast(gi, new Vector3(0, BeltY - 0.01f, 1), Vector3.back, out knot);
         return Ribbon(gi, path, new Vector2(0, z), 0.046f, 0.012f);
@@ -237,10 +234,10 @@ public static class KaratekaBuilder
 
     static List<Vtx[]> Ribbon(List<Vtx[]> surface, List<(float deg, float y)> path, Vector2 axis, float width, float thickness)
     {
-        float[] across = { -0.5f, -0.5f, -0.42f, 0f, 0.42f, 0.5f, 0.5f };
-        float[] lift = { -0.012f, 0.6f, 1, 1.05f, 1, 0.6f, -0.012f };
-        var rows = new List<Vtx[]>();
-        var center = new List<Vector3>();
+        float[] across = [-0.5f, -0.5f, -0.42f, 0f, 0.42f, 0.5f, 0.5f];
+        float[] lift = [-0.012f, 0.6f, 1, 1.05f, 1, 0.6f, -0.012f];
+        List<Vtx[]> rows = [];
+        List<Vector3> center = [];
         var length = 0f;
 
         Vtx Project(float deg, float y)
@@ -274,15 +271,15 @@ public static class KaratekaBuilder
             }
             rows.Add(row);
         }
-        var result = new List<Vtx[]>();
+        List<Vtx[]> result = [];
         for (var i = 0; i + 1 < rows.Count; i++)
             for (var j = 0; j + 1 < across.Length; j++)
             {
                 Vtx a = rows[i][j], b = rows[i + 1][j], c = rows[i][j + 1], d = rows[i + 1][j + 1];
                 var outward = a.P - new Vector3(axis.x, a.P.y, axis.y);
                 var flip = Vector3.Dot(Vector3.Cross(rows[i + 1][3].P - rows[i][3].P, rows[i][4].P - rows[i][3].P), outward) < 0;
-                result.Add(flip ? new[] { a, c, b } : new[] { a, b, c });
-                result.Add(flip ? new[] { c, d, b } : new[] { b, d, c });
+                result.Add(flip ? [a, c, b] : [a, b, c]);
+                result.Add(flip ? [c, d, b] : [b, d, c]);
             }
         return Surface.SmoothNormals(result);
     }
@@ -297,7 +294,7 @@ public static class KaratekaBuilder
         knot.transform.localScale = new Vector3(0.062f, 0.046f, 0.036f);
         knot.GetComponent<Renderer>().sharedMaterial = material;
         var tail = AssetUtil.Save(BeltTail(), "BeltTail.asset");
-        foreach (var side in new[] { -1, 1 })
+        foreach (var side in (ReadOnlySpan<int>)[-1, 1])
         {
             var go = new GameObject(side < 0 ? "BeltTailL" : "BeltTailR");
             go.transform.SetParent(parent, false);
@@ -311,13 +308,13 @@ public static class KaratekaBuilder
     static Mesh BeltTail()
     {
         const float w = 0.021f, length = 0.27f, d = 0.004f;
-        var tris = new List<Vtx[]>();
+        List<Vtx[]> tris = [];
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 e)
         {
             var n = Surface.Unit(Vector3.Cross(b - a, c - a), Vector3.forward);
             Vtx V(Vector3 p) => new() { P = p, N = n, Uv = new Vector2(p.y * 4, p.x * 4) };
-            tris.Add(new[] { V(a), V(b), V(c) });
-            tris.Add(new[] { V(a), V(c), V(e) });
+            tris.Add([V(a), V(b), V(c)]);
+            tris.Add([V(a), V(c), V(e)]);
         }
         Vector3 P(float x, float y, float z) => new(x * w, y * length, z * d);
         Quad(P(1, 0, 1), P(1, -1, 1), P(-1, -1, 1), P(-1, 0, 1));
@@ -325,7 +322,7 @@ public static class KaratekaBuilder
         Quad(P(1, 0, -1), P(1, -1, -1), P(1, -1, 1), P(1, 0, 1));
         Quad(P(-1, 0, 1), P(-1, -1, 1), P(-1, -1, -1), P(-1, 0, -1));
         Quad(P(-1, -1, 1), P(1, -1, 1), P(1, -1, -1), P(-1, -1, -1));
-        var mesh = Surface.ToMesh("BeltTail", new[] { tris }, new[] { Vector3.zero });
+        var mesh = Surface.ToMesh("BeltTail", [tris], [Vector3.zero]);
         mesh.boneWeights = null;
         mesh.bindposes = null;
         return mesh;
@@ -379,8 +376,8 @@ public static class KaratekaBuilder
 
     static List<Vtx[]> BuildEyes()
     {
-        var result = new List<Vtx[]>();
-        foreach (var side in new[] { "l", "r" })
+        List<Vtx[]> result = [];
+        foreach (var side in (ReadOnlySpan<string>)["l", "r"])
         {
             var tris = h.Groups[$"helper-{side}-eye"];
             var b = new Bounds(tris[0][0].P, Vector3.zero);
@@ -422,14 +419,14 @@ public static class KaratekaBuilder
             if (r < 0.42f) return Color.Lerp(new Color(0.20f, 0.10f, 0.05f), new Color(0.06f, 0.03f, 0.02f), Mathf.InverseLerp(0.3f, 0.42f, r) + Mathf.PerlinNoise(a * 6 + 20, r * 4) * 0.35f);
             return Color.Lerp(new Color(0.90f, 0.87f, 0.84f), new Color(0.82f, 0.62f, 0.56f), Mathf.InverseLerp(0.6f, 1, r) * 0.7f);
         }, clamp: true);
-        return new[]
-        {
+        return
+        [
             AssetUtil.Lit("KaratekaSkin", Color.white, 0.36f, map: BakeSkin(body)),
             AssetUtil.Lit("KaratekaGi", new Color(0.93f, 0.93f, 0.91f), 0.08f, bump: weave, bumpScale: 0.14f, doubleSided: true),
             AssetUtil.Lit("KaratekaBelt", new Color(0.022f, 0.022f, 0.028f), 0.3f, bump: weave, bumpScale: 0.12f),
             AssetUtil.Lit("KaratekaHair", Color.white, 0.28f, map: strands, doubleSided: true),
             AssetUtil.Lit("KaratekaEye", Color.white, 0.85f, map: iris),
-        };
+        ];
     }
 
     /// <summary>肌の色を、体の表面の位置から決めて UV に焼き込む。</summary>
@@ -466,7 +463,7 @@ public static class KaratekaBuilder
                 {
                     var i = y * size + x;
                     if (src[i]) continue;
-                    foreach (var o in new[] { -1, 1, -size, size })
+                    foreach (var o in (ReadOnlySpan<int>)[-1, 1, -size, size])
                         if (src[i + o]) { px[i] = px[i + o]; filled[i] = true; break; }
                 }
         }
@@ -500,11 +497,11 @@ public static class KaratekaBuilder
             Tint(new Color(0.52f, 0.33f, 0.28f), Blob(x - Mathf.Abs(eyeL.x), y + 0.016f, 0.016f, 0.005f) * 0.45f);
             var crease = new Color(0.47f, 0.28f, 0.21f);
             if (z > -0.045f)
-                foreach (var line in new[] { 0.042f, 0.052f, 0.061f })
+                foreach (var line in (ReadOnlySpan<float>)[0.042f, 0.052f, 0.061f])
                     Tint(crease, Mathf.Exp(-Mathf.Pow((y - line - 0.0025f * Mathf.Cos(x * 70)) / 0.0011f, 2)) * 0.55f * Mathf.InverseLerp(0.045f, 0.03f, x));
             var fold = Mathf.Lerp(0.020f, 0.034f, Mathf.InverseLerp(-0.040f, -0.078f, y));
             Tint(crease, Mathf.Exp(-Mathf.Pow((x - fold) / 0.0016f, 2)) * 0.6f * Mathf.InverseLerp(-0.036f, -0.044f, y) * Mathf.InverseLerp(-0.084f, -0.072f, y));
-            foreach (var slope in new[] { -0.45f, 0f, 0.4f })
+            foreach (var slope in (ReadOnlySpan<float>)[-0.45f, 0f, 0.4f])
             {
                 var dx = x - Mathf.Abs(eyeL.x) - 0.021f;
                 Tint(crease, Mathf.Exp(-Mathf.Pow((y - dx * slope) / 0.0009f, 2)) * 0.5f * (dx > 0 && dx < 0.014f ? 1 : 0));

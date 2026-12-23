@@ -24,7 +24,7 @@ public struct Vtx
 
     public static BoneWeight Blend(params (BoneWeight w, float k)[] items)
     {
-        var sum = new Dictionary<int, float>();
+        Dictionary<int, float> sum = [];
         void Add(int bone, float v) { if (v > 0) sum[bone] = sum.TryGetValue(bone, out var x) ? x + v : v; }
         foreach (var (w, k) in items)
         {
@@ -36,7 +36,7 @@ public struct Vtx
 
     public static BoneWeight FromPairs(Dictionary<int, float> pairs)
     {
-        var list = new List<KeyValuePair<int, float>>(pairs);
+        List<KeyValuePair<int, float>> list = [.. pairs];
         list.Sort((a, b) => b.Value.CompareTo(a.Value));
         var total = 0f;
         for (var i = 0; i < Mathf.Min(4, list.Count); i++) total += list[i].Value;
@@ -62,11 +62,11 @@ public struct Vtx
 /// </summary>
 public sealed class SourceHuman
 {
-    public readonly List<string> BoneNames = new();
-    public readonly List<int> BoneParents = new();
-    public readonly List<Vector3> BoneHeads = new();
-    public readonly Dictionary<string, List<Vtx[]>> Groups = new();
-    readonly Dictionary<string, Vector3> joints = new();
+    public readonly List<string> BoneNames = [];
+    public readonly List<int> BoneParents = [];
+    public readonly List<Vector3> BoneHeads = [];
+    public readonly Dictionary<string, List<Vtx[]>> Groups = [];
+    readonly Dictionary<string, Vector3> joints = [];
 
     public Vector3 Joint(string name) => joints[name];
     public Vector3 Bone(string name) => BoneHeads[BoneNames.IndexOf(name)];
@@ -74,9 +74,9 @@ public sealed class SourceHuman
     public static SourceHuman Load(string dir, IReadOnlyDictionary<string, float> targets)
     {
         var h = new SourceHuman();
-        var positions = new List<Vector3>();
-        var uvs = new List<Vector2>();
-        var faces = new List<(string group, int[] v, int[] t)>();
+        List<Vector3> positions = [];
+        List<Vector2> uvs = [];
+        List<(string group, int[] v, int[] t)> faces = [];
         var group = "";
         foreach (var line in File.ReadLines(Path.Combine(dir, "base.obj")))
         {
@@ -150,7 +150,7 @@ public sealed class SourceHuman
             {
                 var index = h.BoneNames.IndexOf(bone.Name);
                 foreach (var pair in bone.Value.EnumerateArray())
-                    (weights[pair[0].GetInt32()] ??= new())[index] = pair[1].GetSingle();
+                    (weights[pair[0].GetInt32()] ??= [])[index] = pair[1].GetSingle();
             }
 
         var normals = new Vector3[p.Length];
@@ -169,9 +169,9 @@ public sealed class SourceHuman
         foreach (var (g, v, t) in faces)
         {
             if (g.StartsWith("joint-")) continue;
-            if (!h.Groups.TryGetValue(g, out var list)) h.Groups[g] = list = new();
+            if (!h.Groups.TryGetValue(g, out var list)) h.Groups[g] = list = [];
             for (var i = 1; i + 1 < v.Length; i++) // X反転に合わせて巻き順も反転
-                list.Add(new[] { Make(v[0], t[0]), Make(v[i + 1], t[i + 1]), Make(v[i], t[i]) });
+                list.Add([Make(v[0], t[0]), Make(v[i + 1], t[i + 1]), Make(v[i], t[i])]);
         }
         return h;
     }

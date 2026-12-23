@@ -45,7 +45,10 @@ powershell -ExecutionPolicy Bypass -File Tools\unity-ci.ps1 -Step check    # 実
 
 - C# 14。`csc.rsp`（各 asmdef の横）と `Directory.Build.targets` の両方で指定している。変えるときは必ず両方。
 - 実行環境は Mono / IL2CPP の .NET Standard 2.1。ref フィールド、static abstract、InlineArray、`DefaultInterpolatedStringHandler` に頼る機能は使えない。`dotnet test` は通っても Unity で通らないことがある。
-- 使う: プライマリコンストラクター、コレクション式、パターンマッチ、生文字列、`u8`、`readonly record struct`、`file` 型。
+- 使う: プライマリコンストラクター、コレクション式、パターンマッチ、生文字列、`u8`、`readonly record struct`、`file` 型、`field`、拡張ブロック、`x?.Y = …`。
+- 小さな一覧を回すときは `foreach (var x in (ReadOnlySpan<int>)[-1, 1])`。数値の定数だけなら確保が無い。async とラムダの中をまたぐ所では使えない。
+- `List` に決まった数を足すときは `AddRange([…])` を避け、1つずつ `Add` する。`AddRange` に渡すと毎回配列の確保が起きる。
+- `UnityEngine.Object` の派生型には `is null` / `??` / `?.` を使わない。破棄済みの判定が効かなくなる。`== null` のままにする。
 - 受信スレッドや毎フレーム通る所では確保を避ける: `Span` / `stackalloc`、`ArrayPool`（必ず `finally` で返す）、`Utf8JsonReader`、`static` ラムダ + 状態引数（`Subscribe(this, static (x, self) => …)`）、`ref readonly`。
 - `Transform` の読み書きはネイティブとの往復で高い。計算は C# 側で済ませ、書き込みは1回にする。
 - 繰り返しはソースジェネレーターに任せる。リフレクションと実行時のコード生成は使わない（AOT で動かなくなる）。

@@ -72,7 +72,7 @@ public static class BuildScript
         if (!File.Exists(SceneBuilder.ScenePath)) SceneBuilder.Build();
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { SceneBuilder.ScenePath },
+            scenes = [SceneBuilder.ScenePath],
             locationPathName = Path.Combine(output, ProjectSetup.ExeName + ".exe"),
             target = BuildTarget.StandaloneWindows64,
         });

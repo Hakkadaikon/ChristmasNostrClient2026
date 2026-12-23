@@ -7,23 +7,24 @@ using System.Threading.Tasks;
 namespace XmasNostr.Model.Images;
 
 /// <summary>外部の画像を取得する。失敗・時間切れ・大きすぎるものは null。</summary>
-public sealed class ImageFetcher : IDisposable
+/// <param name="handler">転送先も調べるため、自動では転送に従わないもの</param>
+public sealed class ImageFetcher(HttpMessageHandler handler) : IDisposable
 {
     public const int MaxBytes = 8 * 1024 * 1024;
     const int MaxRedirects = 4;
     static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(15);
 
-    readonly HttpClient http;
+    readonly HttpClient http = new(handler)
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+        DefaultRequestHeaders =
+        {
+            { "User-Agent", "Mozilla/5.0 (compatible)" },
+            { "Accept", "image/webp,image/png,image/jpeg,image/gif;q=0.9" },
+        },
+    };
 
     public ImageFetcher() : this(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { }
-
-    /// <param name="handler">転送先も調べるため、自動では転送に従わないもの</param>
-    public ImageFetcher(HttpMessageHandler handler)
-    {
-        http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (compatible)");
-        http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "image/webp,image/png,image/jpeg,image/gif;q=0.9");
-    }
 
     public async Task<byte[]> FetchAsync(string url, CancellationToken ct)
     {

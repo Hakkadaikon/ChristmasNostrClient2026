@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using TMPro;
 using UnityEngine;
@@ -14,9 +13,7 @@ namespace XmasNostr.View;
 [DefaultExecutionOrder(-1000)]
 public sealed class Fonts : MonoBehaviour
 {
-    static TMP_FontAsset main;
-
-    public static TMP_FontAsset Main => main != null ? main : main = Create();
+    public static TMP_FontAsset Main => field != null ? field : field = Create();
 
     void Awake()
     {
@@ -26,7 +23,7 @@ public sealed class Fonts : MonoBehaviour
     static TMP_FontAsset Create()
     {
         // (ファイル, TTC 内の番号)。先頭から見つかったものを主フォント、残りを代替にする
-        (string, int)[] candidates = { ("YuGothB.ttc", 1), ("meiryob.ttc", 0), ("BIZ-UDGothicB.ttc", 0), ("segoeuib.ttf", 0), ("msyhbd.ttc", 0), ("malgunbd.ttf", 0), ("seguisym.ttf", 0), ("msgothic.ttc", 0) };
+        (string, int)[] candidates = [("YuGothB.ttc", 1), ("meiryob.ttc", 0), ("BIZ-UDGothicB.ttc", 0), ("segoeuib.ttf", 0), ("msyhbd.ttc", 0), ("malgunbd.ttf", 0), ("seguisym.ttf", 0), ("msgothic.ttc", 0)];
         TMP_FontAsset first = null;
         foreach (var (file, face) in candidates)
         {
@@ -35,7 +32,7 @@ public sealed class Fonts : MonoBehaviour
             if (first == null)
             {
                 first = asset;
-                first.fallbackFontAssetTable = new List<TMP_FontAsset>();
+                first.fallbackFontAssetTable = [];
             }
             else first.fallbackFontAssetTable.Add(asset);
         }
@@ -45,7 +42,7 @@ public sealed class Fonts : MonoBehaviour
             return TMP_Settings.defaultFontAsset;
         }
         var emoji = Load("seguiemj.ttf", 0, GlyphRenderMode.COLOR);
-        if (emoji != null) TMP_Settings.emojiFallbackTextAssets = new List<TMP_Asset> { emoji };
+        if (emoji != null) TMP_Settings.emojiFallbackTextAssets = [emoji];
         return first;
     }
 
