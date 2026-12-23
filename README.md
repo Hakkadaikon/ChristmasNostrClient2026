@@ -14,6 +14,48 @@
 
 正拳突きの本数と設定は保存され、次回に引き継がれます。
 
+## 動作環境
+
+### 遊ぶ PC
+
+| 項目 | 最低 | 推奨 |
+|---|---|---|
+| OS | Windows 10 21H1（ビルド 19043）以降、64bit | Windows 11、64bit |
+| CPU | x64（SSE2 対応） | 4コア以上 |
+| GPU | DirectX 11 対応 | DirectX 12 対応。最近の内蔵 GPU でも可 |
+| メモリ | 8GB | 16GB |
+| 空き容量 | 200MB | 同左 |
+| その他 | インターネット接続、ホイール付きマウス、日本語フォント（Windows 標準の游ゴシックなど） | 同左 |
+
+最低の OS・CPU は [Unity 6000.7 の要件](https://docs.unity3d.com/6000.7/Documentation/Manual/system-requirements.html)によります。それ以外は、下の実測をもとにした目安です。
+
+| 動作を確認した環境 | 描画 API | fps（1600×900） |
+|---|---|---|
+| NVIDIA GeForce RTX 4060 Laptop | DirectX 12 / 11 | 約230 / 約310 |
+| Intel Arc（CPU 内蔵） | DirectX 12 / 11 | 約130 / 約155 |
+
+どちらも Windows 11 Pro、Core Ultra 9 185H、メモリ 64GB の同じ PC です。アプリのメモリ使用量は約1.1〜1.6GBでした。Windows 10 とほかの PC では未確認です。
+
+### ビルドの対応
+
+| 対象 | 対応 | 備考 |
+|---|---|---|
+| Windows x64（Mono） | ○ | 普段のビルド。`Build/ChristmasNostrClient2026/` |
+| Windows x64（IL2CPP / AOT） | ○ | メニューの Tools > クリスマスNostr > Windows版をビルド（IL2CPP）。`Build/ChristmasNostrClient2026-IL2CPP/` |
+| Windows x86 / Arm64 | × | SkiaSharp のネイティブ DLL が x64 だけ |
+| macOS / Linux / スマートフォン / WebGL | × | 同上。文字も Windows のフォントを使う |
+
+### 開発
+
+| 項目 | バージョン |
+|---|---|
+| C# | 14（`csc.rsp` と `Directory.Build.targets` で指定） |
+| API 互換レベル | .NET Standard 2.1 |
+| Unity | 6000.7.1f1（Universal RP 17.7.0） |
+| IDE | Visual Studio 2026 |
+| .NET SDK | 10 以降（NuGet の DLL とソースジェネレーターを作り直すときだけ） |
+| IL2CPP ビルドに必要なもの | Unity の Windows Build Support (IL2CPP)、Visual Studio の C++ ツール、Windows SDK 10.0.19041 以降 |
+
 ## 開き方
 
 1. Unity Hub に、このフォルダを追加して Unity 6000.7.1f1 で開く
@@ -137,27 +179,6 @@ OSS ではありませんが、ビルドに必要です。
 | uGUI / TextMesh Pro | 2.7.0 | HUD と文字 | 同上 |
 | Test Framework | 1.9.0 | テスト | 同上 |
 | Visual Studio Editor | 2.0.29 | Visual Studio 連携 | MIT |
-
-## C# の書き方
-
-C# 14 で書いています（各 asmdef の横の `csc.rsp` と、Visual Studio 用の `Directory.Build.targets`。変えるときは両方を同じ値に）。
-実行環境は Mono / .NET Standard 2.1 なので、ref フィールド、static abstract、InlineArray のように実行側の対応が要る機能は使いません。
-
-繰り返しになるコードはコンパイル時に生成します。
-
-| 属性 | 生成されるもの |
-|---|---|
-| `[Setting(下限, 上限)]` | 設定項目の ReactiveProperty、範囲の定数、読み込み時の範囲の補正、保存、変更通知 |
-| `[SnakeCaseNames]` | enum とボーン名（`spine_01` など）の対応 |
-| `[ZLoggerMessage]` | ログの書式化（ZLogger 付属） |
-| `[MemoryPackable]` | 設定のシリアライザー（MemoryPack 付属） |
-
-設定を増やすときは、`AppSettings` の末尾に `[Setting]` 付きで1行足し、`HudView` でスライダーにつなぎます。
-
-速さは Unity のメニュー Tools > クリスマスNostr > 速さを測る で計測でき、結果は `TestResults/benchmark.txt` に出ます。
-
-普段のビルドは Mono です。Tools > クリスマスNostr > Windows版をビルド（IL2CPP）で、C++ に変換した AOT 版を `Build/ChristmasNostrClient2026-IL2CPP/` に作れます。
-Unity の Windows Build Support (IL2CPP) と、Visual Studio の C++ コンパイラが必要です。
 
 ## 接続先
 
