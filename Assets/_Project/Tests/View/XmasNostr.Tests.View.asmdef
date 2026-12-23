@@ -1,0 +1,34 @@
+{
+    "name":  "XmasNostr.Tests.View",
+    "rootNamespace":  "XmasNostr.Tests.View",
+    "references":  [
+                       "XmasNostr.Model",
+                       "XmasNostr.ViewModel",
+                       "XmasNostr.View",
+                       "VContainer",
+                       "UniTask",
+                       "UnityEngine.TestRunner",
+                       "UnityEditor.TestRunner",
+                       "Unity.TextMeshPro",
+                       "UnityEngine.UI"
+                   ],
+    "includePlatforms":  [
+                             "Editor"
+                         ],
+    "excludePlatforms":  [
+
+                         ],
+    "allowUnsafeCode":  false,
+    "overrideReferences":  true,
+    "precompiledReferences":  [
+                                  "nunit.framework.dll"
+                              ],
+    "autoReferenced":  false,
+    "defineConstraints":  [
+                              "UNITY_INCLUDE_TESTS"
+                          ],
+    "versionDefines":  [
+
+                       ],
+    "noEngineReferences":  false
+}

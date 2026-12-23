@@ -1,0 +1,39 @@
+{
+    "name":  "XmasNostr.View",
+    "rootNamespace":  "XmasNostr.View",
+    "references":  [
+                       "XmasNostr.Model",
+                       "XmasNostr.ViewModel",
+                       "UniTask",
+                       "R3.Unity",
+                       "MessagePipe",
+                       "MessagePipe.VContainer",
+                       "VContainer",
+                       "ZString",
+                       "ZLogger.Unity",
+                       "Unity.InputSystem",
+                       "UnityEngine.UI",
+                       "Unity.TextMeshPro",
+                       "Unity.RenderPipelines.Universal.Runtime",
+                       "Unity.RenderPipelines.Core.Runtime"
+                   ],
+    "includePlatforms":  [
+
+                         ],
+    "excludePlatforms":  [
+
+                         ],
+    "allowUnsafeCode":  false,
+    "overrideReferences":  false,
+    "precompiledReferences":  [
+
+                              ],
+    "autoReferenced":  true,
+    "defineConstraints":  [
+
+                          ],
+    "versionDefines":  [
+
+                       ],
+    "noEngineReferences":  false
+}

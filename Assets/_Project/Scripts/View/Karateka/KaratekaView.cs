@@ -1,0 +1,127 @@
+using Cysharp.Text;
+using R3;
+using TMPro;
+using UnityEngine;
+using VContainer;
+using XmasNostr.ViewModel;
+
+namespace XmasNostr.View.Karateka;
+
+/// <summary>看板のまわりを駆けずり回り、ときどき足を止めて正拳突きを連打する。走っている間も突き続ける。</summary>
+public sealed class KaratekaView : MonoBehaviour
+{
+    [SerializeField] internal KaratekaRig rig;
+    [SerializeField] internal Vector3[] course;
+    [SerializeField] internal TextMeshPro counter;
+    [SerializeField] internal ParticleSystem footSnow, fistAir;
+    [SerializeField] internal Camera cam;
+
+    KaratekaViewModel vm;
+    KaratekaPoser poser;
+    Sfx sfx;
+    readonly PunchClock clock = new();
+    float t = 0.6f, yaw = 180, run, stride, speed, pop, shoutUntil;
+    float distanceLeft = 5;
+    int punchesLeft;
+
+    public Vector3 Position => rig.transform.position;
+
+    [Inject]
+    public void Construct(KaratekaViewModel viewModel, Sfx soundEffects)
+    {
+        vm = viewModel;
+        sfx = soundEffects;
+        poser = new KaratekaPoser(rig);
+        counter.font = Fonts.Main;
+        vm.PunchCount.Subscribe(ShowCount).AddTo(this);
+    }
+
+    void ShowCount(long count)
+    {
+        if (Time.time < shoutUntil) return;
+        counter.SetTextFormat("{0:N0}本", count);
+        pop = 1;
+    }
+
+    public void OnSnowball()
+    {
+        counter.text = "効かぬ！";
+        shoutUntil = Time.time + 1.6f;
+        pop = 2;
+    }
+
+    void Update()
+    {
+        if (vm is null) return;
+        var dt = Mathf.Min(Time.deltaTime, 0.1f);
+        Move(dt);
+        Punch(dt);
+        poser.Apply(run, stride, speed, clock.Phase);
+
+        pop = Mathf.Lerp(pop, 0, 1 - Mathf.Exp(-10 * dt));
+        counter.transform.position = rig.transform.position + Vector3.up * 2.12f;
+        counter.transform.rotation = cam.transform.rotation;
+        counter.transform.localScale = Vector3.one * (1 + pop * 0.22f);
+    }
+
+    void Move(float dt)
+    {
+        var target = vm.RunSpeed.CurrentValue;
+        var running = target > 0.15f && punchesLeft <= 0;
+        speed = Mathf.MoveTowards(speed, running ? target : 0, dt * 14);
+        run = Mathf.MoveTowards(run, running ? 1 : 0, dt * 4.5f);
+
+        var position = Evaluate(t);
+        var tangent = Evaluate(t + 0.01f) - Evaluate(t - 0.01f);
+        if (speed > 0.01f)
+        {
+            t = Mathf.Repeat(t + speed * dt * 0.02f / Mathf.Max(0.001f, tangent.magnitude), course.Length);
+            var before = Mathf.FloorToInt(stride * 2);
+            stride += speed * dt / Mathf.Lerp(1.5f, 2.5f, speed / 9);
+            if (Mathf.FloorToInt(stride * 2) != before)
+            {
+                footSnow.transform.position = position + Vector3.up * 0.05f;
+                footSnow.Emit(5);
+            }
+            distanceLeft -= speed * dt;
+            // 止まって突くのは、カメラから見える手前側だけ
+            if (distanceLeft <= 0 && CanStopAt(position))
+            {
+                punchesLeft = Random.Range(4, 9);
+                distanceLeft = Random.Range(7f, 18f);
+            }
+        }
+        // 走るときは進行方向、突くときはカメラの方を向く
+        var toCamera = cam.transform.position - position;
+        var heading = running ? tangent : new Vector3(toCamera.x, 0, toCamera.z);
+        yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg, 1 - Mathf.Exp(-9 * dt));
+        rig.transform.SetPositionAndRotation(position, Quaternion.Euler(0, yaw, 0));
+    }
+
+    internal int CourseLength => course.Length;
+
+    internal static bool CanStopAt(Vector3 p) => p.z < -0.7f && p.x is > -4.6f and < 2.9f;
+
+    void Punch(float dt)
+    {
+        var impacts = clock.Advance(vm.PunchesPerSecond.CurrentValue, dt);
+        if (impacts == 0) return;
+        punchesLeft -= impacts;
+        for (var i = 0; i < impacts; i++) vm.RegisterPunch();
+        sfx.Punch();
+        var hand = rig.Bone(clock.LastHandIsRight ? "middle_01_r" : "middle_01_l");
+        fistAir.transform.SetPositionAndRotation(hand.position + rig.transform.forward * 0.1f, rig.transform.rotation);
+        fistAir.Emit(5);
+    }
+
+    /// <summary>閉じた Catmull-Rom 曲線。u=0..course.Length で1周。</summary>
+    internal Vector3 Evaluate(float u)
+    {
+        var n = course.Length;
+        u = Mathf.Repeat(u, n);
+        var i = Mathf.FloorToInt(u) % n;
+        var f = u - Mathf.Floor(u);
+        Vector3 a = course[(i + n - 1) % n], b = course[i], c = course[(i + 1) % n], d = course[(i + 2) % n];
+        return 0.5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * (f * f) + (3 * b - a - 3 * c + d) * (f * f * f));
+    }
+}

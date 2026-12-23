@@ -1,0 +1,158 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using R3;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using VContainer;
+using XmasNostr.Model.Nostr;
+using XmasNostr.View.Karateka;
+using XmasNostr.ViewModel;
+
+namespace XmasNostr.View;
+
+/// <summary>
+/// 起動引数 -capture フォルダ を付けたときだけ動く自己診断。
+/// 実リレーに接続し、各機能を動かしてスクリーンショットと result.txt を残して終了する。設定も別フォルダに分ける。
+/// </summary>
+public sealed class CaptureDriver : MonoBehaviour
+{
+    static string cached;
+    static bool parsed;
+
+    public static string OutputDirectory
+    {
+        get
+        {
+            if (parsed) return cached;
+            parsed = true;
+            var args = Environment.GetCommandLineArgs();
+            var i = Array.IndexOf(args, "-capture");
+            if (i >= 0 && i + 1 < args.Length) Directory.CreateDirectory(cached = Path.GetFullPath(args[i + 1]));
+            return cached;
+        }
+    }
+
+    StreamWriter report;
+    int errors, failed;
+
+    [Inject]
+    public void Construct(TimelineViewModel timeline, TimelineView timelineView, SnowballThrower thrower, KaratekaViewModel karateka,
+        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide)
+    {
+        if (OutputDirectory == null) return;
+        report = new StreamWriter(Path.Combine(OutputDirectory, "result.txt")) { AutoFlush = true };
+        Application.logMessageReceivedThreaded += (message, stack, type) =>
+        {
+            if (type is not (LogType.Exception or LogType.Error or LogType.Assert)) return;
+            lock (report)
+            {
+                errors++;
+                report.WriteLine($"LOG {type}: {message}\n{stack}");
+            }
+        };
+        // 診断中にマウスが触れても結果が変わらないよう、操作を受け付けない
+        thrower.enabled = false;
+        foreach (var events in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude)) events.enabled = false;
+        RunAsync(timeline, timelineView, thrower, karateka, karatekaView, settings, relays, guide, destroyCancellationToken).Forget();
+    }
+
+    void Check(string title, bool ok, string detail = "")
+    {
+        if (!ok) failed++;
+        report.WriteLine($"{(ok ? "OK  " : "FAIL")} {title} {detail}");
+    }
+
+    static async UniTask<bool> WaitAsync(Func<bool> condition, float seconds, CancellationToken ct)
+    {
+        for (var end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
+        {
+            if (condition()) return true;
+            await UniTask.Yield(ct);
+        }
+        return condition();
+    }
+
+    static async UniTask ShotAsync(string shot, CancellationToken ct)
+    {
+        ScreenCapture.CaptureScreenshot(Path.Combine(OutputDirectory, shot + ".png"));
+        await UniTask.DelayFrame(3, cancellationToken: ct);
+    }
+
+    async UniTaskVoid RunAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, KaratekaViewModel karateka,
+        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, CancellationToken ct)
+    {
+        try
+        {
+            Check("両リレーに接続", await WaitAsync(() => relays.Relays.All(x => x.State.CurrentValue == RelayState.Connected), 15, ct),
+                string.Join(" / ", relays.Relays.Select(x => $"{x.Name}={x.State.CurrentValue}")));
+            Check("投稿を受信", await WaitAsync(() => timeline.Posts.Count >= 30, 10, ct), $"{timeline.Posts.Count}件");
+            foreach (var name in new[] { "yabu.me", "wirednet" })
+                Check($"{name} から受信", timeline.Posts.Any(x => x.Relays.CurrentValue.Contains(name)));
+            int Named() => timeline.Posts.Count(x => !x.AuthorName.CurrentValue.StartsWith("npub1"));
+            Check("名前を取得", await WaitAsync(() => Named() >= timeline.Posts.Count * 0.6f, 10, ct), $"{Named()}/{timeline.Posts.Count}件");
+            Check("アイコンを表示", await WaitAsync(() => view.VisibleCards.Any(x => x.HasAvatar), 10, ct));
+            await UniTask.Delay(2500, cancellationToken: ct);
+            report.WriteLine($"INFO 見えている看板のうちアイコンあり {view.VisibleCards.Count(x => x.HasAvatar)}/{view.VisibleCards.Count()}");
+            await ShotAsync("1-timeline", ct);
+
+            // 突きの速さ
+            settings.PunchesPerSecond.Value = 4;
+            var start = karateka.PunchCount.CurrentValue;
+            var from = karatekaView.Position;
+            var time = Time.time;
+            await UniTask.Delay(3000, cancellationToken: ct);
+            var rate = (karateka.PunchCount.CurrentValue - start) / (Time.time - time);
+            Check("突きの速さ 4本/秒 が反映", Mathf.Abs(rate - 4) < 0.6f, $"実測 {rate:F2}本/秒");
+            Check("空手家が移動", (karatekaView.Position - from).magnitude > 0.5f);
+            await ShotAsync("2-karateka", ct);
+
+            // 雪玉
+            var card = view.VisibleCards.OrderByDescending(x => x.Top).Skip(1).First();
+            var (id, count) = (card.Post.Id, timeline.Posts.Count);
+            thrower.Throw(card.transform.position + new Vector3(1.2f, 0.1f, -0.1f), card, card.transform);
+            await UniTask.Delay(250, cancellationToken: ct);
+            await ShotAsync("3-throw", ct);
+            Check("雪玉が命中して投稿が消える", await WaitAsync(() => timeline.Posts.All(x => x.Id != id), 2, ct));
+            await UniTask.Delay(260, cancellationToken: ct);
+            await ShotAsync("4-blown", ct);
+            Check("雪だるまが命中を解説", guide.Speech.CurrentValue.Contains("命中"));
+            timeline.RestoreCommand.Execute(Unit.Default);
+            Check("投稿を戻せる", timeline.Posts.Any(x => x.Id == id) && timeline.Posts.Count >= count);
+
+            // 過去へ
+            view.ScrollBy(400);
+            var before = timeline.Posts.Count;
+            Check("下端で過去の投稿を取得", await WaitAsync(() => timeline.Posts.Count >= before + 10, 8, ct), $"{before} → {timeline.Posts.Count}件");
+            var expand = view.VisibleCards.OrderByDescending(x => x.Post.DisplayBody.Length).First();
+            view.ToggleExpanded(expand);
+            settings.IsOpen.Value = true;
+            await UniTask.Delay(700, cancellationToken: ct);
+            await ShotAsync("5-older-settings", ct);
+            settings.IsOpen.Value = false;
+            view.ScrollToTop();
+
+            var frames = Time.frameCount;
+            time = Time.realtimeSinceStartup;
+            await UniTask.Delay(2000, DelayType.Realtime, cancellationToken: ct);
+            report.WriteLine($"INFO fps={(Time.frameCount - frames) / (Time.realtimeSinceStartup - time):F0} gpu={SystemInfo.graphicsDeviceName}");
+            var snowman = FindAnyObjectByType<SnowmanView>();
+            Check("雪だるまが自動で次の解説へ進む", await WaitAsync(() => !snowman.speech.text.Contains("命中"), 8, ct));
+            var spoken = snowman.speech.maxVisibleCharacters;
+            Check("雪だるまの文字送りが進む", await WaitAsync(() => snowman.speech.maxVisibleCharacters > spoken + 5, 3, ct));
+            guide.NextCommand.Execute(Unit.Default);
+            await UniTask.Delay(1500, cancellationToken: ct);
+            await ShotAsync("6-final", ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            failed++;
+            report.WriteLine($"FAIL {e}");
+        }
+        Check("エラーログなし", errors == 0, $"{errors}件");
+        report.WriteLine(failed == 0 ? "PASSED" : $"FAILED {failed}");
+        Application.Quit(failed == 0 ? 0 : 1);
+    }
+}

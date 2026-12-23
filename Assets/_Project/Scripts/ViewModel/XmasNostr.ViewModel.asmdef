@@ -1,0 +1,28 @@
+{
+    "name":  "XmasNostr.ViewModel",
+    "rootNamespace":  "XmasNostr.ViewModel",
+    "references":  [
+                       "XmasNostr.Model",
+                       "MessagePipe",
+                       "UniTask"
+                   ],
+    "includePlatforms":  [
+
+                         ],
+    "excludePlatforms":  [
+
+                         ],
+    "allowUnsafeCode":  false,
+    "overrideReferences":  false,
+    "precompiledReferences":  [
+
+                              ],
+    "autoReferenced":  true,
+    "defineConstraints":  [
+
+                          ],
+    "versionDefines":  [
+
+                       ],
+    "noEngineReferences":  true
+}
