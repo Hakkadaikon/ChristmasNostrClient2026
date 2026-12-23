@@ -6,24 +6,17 @@ namespace XmasNostr.ViewModel;
 /// <summary>
 /// 看板の縦の並びとスクロール位置の計算。座標は枠の下端が 0、上端が regionHeight。
 /// </summary>
-public sealed class TimelineLayout
+public sealed class TimelineLayout(float regionHeight, float gap)
 {
     public readonly record struct Slot(int Index, float Top, float Height);
 
     const float Stiffness = 12;
     const float TopThreshold = 0.3f;
 
-    readonly float regionHeight, gap;
     float scroll, target;
     int firstVisible;
 
-    public TimelineLayout(float regionHeight, float gap)
-    {
-        this.regionHeight = regionHeight;
-        this.gap = gap;
-    }
-
-    public List<Slot> Visible { get; } = new();
+    public List<Slot> Visible { get; } = [];
     public bool ReachedEnd { get; private set; }
     public bool IsAtTop => target < TopThreshold;
 

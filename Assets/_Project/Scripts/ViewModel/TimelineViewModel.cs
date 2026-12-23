@@ -17,9 +17,9 @@ public sealed class TimelineViewModel : IDisposable
     readonly IPublisher<PostBlownAway> blownPublisher;
     readonly TimeProvider clock;
     readonly CompositeDisposable disposables = new();
-    readonly Dictionary<string, PostViewModel> byId = new();
-    readonly List<PostViewModel> blown = new();
-    readonly Dictionary<string, Profile> profiles = new();
+    readonly Dictionary<string, PostViewModel> byId = [];
+    readonly List<PostViewModel> blown = [];
+    readonly Dictionary<string, Profile> profiles = [];
     readonly ReactiveProperty<int> blownCount = new(0);
     readonly ReactiveProperty<int> postCount = new(0);
     long lastOlderRequest = long.MaxValue;
@@ -36,7 +36,7 @@ public sealed class TimelineViewModel : IDisposable
         profileUpdates.Subscribe(ReceiveProfile).AddTo(disposables);
 
         RestoreCommand = blownCount.Select(x => x > 0).ToReactiveCommand<Unit>();
-        RestoreCommand.Subscribe(_ => RestoreAll()).AddTo(disposables);
+        RestoreCommand.Subscribe(this, static (_, self) => self.RestoreAll()).AddTo(disposables);
         RestoreCommand.AddTo(disposables);
     }
 

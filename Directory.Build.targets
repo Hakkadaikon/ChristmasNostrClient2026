@@ -1,6 +1,6 @@
 <Project>
-  <!-- Unity が生成する csproj は C# 9 固定なので、csc.rsp の指定（C# 10）に Visual Studio 側も合わせる -->
+  <!-- Unity が生成する csproj は C# 9 固定なので、csc.rsp の指定（C# 14）に Visual Studio 側も合わせる -->
   <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('XmasNostr.'))">
-    <LangVersion>10</LangVersion>
+    <LangVersion>14</LangVersion>
   </PropertyGroup>
 </Project>

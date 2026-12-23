@@ -17,7 +17,7 @@ public class ProfileTests
     static readonly string Alice = new('a', 64);
 
     static Profile Parse(string content, int kind = 0) =>
-        Profile.TryParse(new NostrEvent("", Alice, 100, kind, Array.Empty<IReadOnlyList<string>>(), content, ""), out var p) ? p : null;
+        Profile.TryParse(new NostrEvent("", Alice, 100, kind, Array.Empty<string[]>(), content, ""), out var p) ? p : null;
 
     [Test]
     public void 表示名を優先し_無ければ名前を使う()

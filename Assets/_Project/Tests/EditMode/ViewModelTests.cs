@@ -39,7 +39,7 @@ public class ViewModelTests
     }
 
     static ReceivedNote Note(string id, long at, string relay = "yabu.me", bool dup = false) =>
-        new(new NostrEvent(id, new string('a', 64), at, 1, Array.Empty<IReadOnlyList<string>>(), "本文" + id, ""), relay, dup);
+        new(new NostrEvent(id, new string('a', 64), at, 1, Array.Empty<string[]>(), "本文" + id, ""), relay, dup);
 
     FakeService service;
     Bus<PostBlownAway> bus;

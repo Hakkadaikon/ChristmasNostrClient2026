@@ -55,10 +55,10 @@ public sealed class HudView : MonoBehaviour
         closeButton.OnClickAsObservable().Subscribe(_ => settings.IsOpen.Value = false).AddTo(this);
         resetButton.OnClickAsObservable().Subscribe(_ => karateka.ResetCommand.Execute(Unit.Default)).AddTo(this);
 
-        Bind(punchSlider, punchValue, settings.PunchesPerSecond, SettingsViewModel.MinPunchRate, SettingsViewModel.MaxPunchRate, "{0:F1} 本/秒", 1);
-        Bind(runSlider, runValue, settings.RunSpeed, SettingsViewModel.MinRunSpeed, SettingsViewModel.MaxRunSpeed, "{0:F1} m/秒", 1);
-        Bind(snowSlider, snowValue, settings.SnowAmount, 0, 1, "{0:F0}%", 100);
-        Bind(sfxSlider, sfxValue, settings.SfxVolume, 0, 1, "{0:F0}%", 100);
+        Bind(punchSlider, punchValue, settings.PunchesPerSecond, SettingsViewModel.PunchesPerSecondMin, SettingsViewModel.PunchesPerSecondMax, "{0:F1} 本/秒", 1);
+        Bind(runSlider, runValue, settings.RunSpeed, SettingsViewModel.RunSpeedMin, SettingsViewModel.RunSpeedMax, "{0:F1} m/秒", 1);
+        Bind(snowSlider, snowValue, settings.SnowAmount, SettingsViewModel.SnowAmountMin, SettingsViewModel.SnowAmountMax, "{0:F0}%", 100);
+        Bind(sfxSlider, sfxValue, settings.SfxVolume, SettingsViewModel.SfxVolumeMin, SettingsViewModel.SfxVolumeMax, "{0:F0}%", 100);
     }
 
     void Bind(Slider slider, TMP_Text label, ReactiveProperty<float> property, float min, float max, string format, float scale)

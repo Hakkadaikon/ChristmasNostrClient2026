@@ -1,57 +1,71 @@
-using System.Collections.Generic;
-using System.Text;
+using System;
 
 namespace XmasNostr.Model.Nostr;
 
-/// <summary>NIP-19 の npub 表記を作るための bech32 エンコーダ。</summary>
+/// <summary>NIP-19 の npub 表記（bech32）。</summary>
 public static class Bech32
 {
-    const string Charset = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
-    static readonly uint[] Generator = { 0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3 };
+    const string Prefix = "npub1";
+    const int DataLength = 52; // 256bit を 5bit ずつに分けた数
+    const int ChecksumLength = 6;
 
-    public static string ToNpub(string pubKeyHex) =>
-        Hex.TryDecode(pubKeyHex, 32, out var bytes) ? Encode("npub", bytes) : pubKeyHex;
+    static ReadOnlySpan<byte> Charset => "qpzry9x8gf2tvdw0s3jn54khce6mua7l"u8;
 
-    public static string Encode(string hrp, byte[] data)
+    /// <summary>"npub" の分まで進めたチェックサム。</summary>
+    static readonly uint PrefixChecksum = ChecksumOf("npub");
+
+    public static string ToNpub(string pubKeyHex)
     {
-        var values = new List<byte>(data.Length * 2);
-        int acc = 0, bits = 0;
-        foreach (var b in data)
+        Span<byte> key = stackalloc byte[32];
+        if (!Hex.TryDecode(pubKeyHex, key)) return pubKeyHex;
+
+        Span<char> text = stackalloc char[Prefix.Length + DataLength + ChecksumLength];
+        Prefix.AsSpan().CopyTo(text);
+        var charset = Charset;
+        var checksum = PrefixChecksum;
+        var at = Prefix.Length;
+        uint acc = 0;
+        var bits = 0;
+        foreach (var b in key)
         {
-            acc = (acc << 8 | b) & 0xfff;
+            acc = acc << 8 | b;
             bits += 8;
             while (bits >= 5)
             {
                 bits -= 5;
-                values.Add((byte)(acc >> bits & 31));
+                var value = acc >> bits & 31;
+                checksum = Next(checksum, value);
+                text[at++] = (char)charset[(int)value];
             }
         }
-        if (bits > 0) values.Add((byte)(acc << (5 - bits) & 31));
+        var last = acc << (5 - bits) & 31;
+        checksum = Next(checksum, last);
+        text[at++] = (char)charset[(int)last];
 
-        var check = new List<byte>();
-        foreach (var c in hrp) check.Add((byte)(c >> 5));
-        check.Add(0);
-        foreach (var c in hrp) check.Add((byte)(c & 31));
-        check.AddRange(values);
-        check.AddRange(new byte[6]);
-        var poly = Polymod(check) ^ 1;
-
-        var sb = new StringBuilder(hrp).Append('1');
-        foreach (var v in values) sb.Append(Charset[v]);
-        for (var i = 0; i < 6; i++) sb.Append(Charset[(int)(poly >> 5 * (5 - i) & 31)]);
-        return sb.ToString();
+        for (var i = 0; i < ChecksumLength; i++) checksum = Next(checksum, 0);
+        checksum ^= 1;
+        for (var shift = 25; shift >= 0; shift -= 5) text[at++] = (char)charset[(int)(checksum >> shift & 31)];
+        return new string(text);
     }
 
-    static uint Polymod(List<byte> values)
+    static uint ChecksumOf(string humanReadablePart)
     {
-        uint chk = 1;
-        foreach (var v in values)
-        {
-            var top = chk >> 25;
-            chk = (chk & 0x1ffffff) << 5 ^ v;
-            for (var i = 0; i < 5; i++)
-                if ((top >> i & 1) != 0) chk ^= Generator[i];
-        }
-        return chk;
+        uint checksum = 1;
+        foreach (var c in humanReadablePart) checksum = Next(checksum, (uint)c >> 5);
+        checksum = Next(checksum, 0);
+        foreach (var c in humanReadablePart) checksum = Next(checksum, (uint)c & 31);
+        return checksum;
+    }
+
+    // 0u - bit は、bit が 1 なら全ビット1、0 なら 0。分岐なしで生成多項式を選ぶ
+    static uint Next(uint checksum, uint value)
+    {
+        var top = checksum >> 25;
+        return (checksum & 0x1ffffff) << 5 ^ value
+            ^ (0u - (top & 1)) & 0x3b6a57b2
+            ^ (0u - (top >> 1 & 1)) & 0x26508e6d
+            ^ (0u - (top >> 2 & 1)) & 0x1ea119fa
+            ^ (0u - (top >> 3 & 1)) & 0x3d4233dd
+            ^ (0u - (top >> 4 & 1)) & 0x2a1462b3;
     }
 }

@@ -10,16 +10,16 @@ public sealed class ProfileRequestQueue
     public const int MaxAttempts = 3;
     static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(20);
 
-    sealed class Entry
+    sealed class Entry(string pubKey)
     {
-        public string PubKey;
+        public string PubKey => pubKey;
         public int Attempts;
         public bool Answered;
         public DateTimeOffset RetryAt;
     }
 
     readonly object gate = new();
-    readonly Dictionary<string, Entry> known = new();
+    readonly Dictionary<string, Entry> known = [];
     readonly Queue<Entry> fresh = new();
     readonly Queue<Entry> waiting = new(); // 待ち時間は一定なので、先頭ほど早く期限が来る
 
@@ -28,7 +28,7 @@ public sealed class ProfileRequestQueue
         lock (gate)
         {
             if (known.ContainsKey(pubKey)) return;
-            var entry = new Entry { PubKey = pubKey };
+            var entry = new Entry(pubKey);
             known.Add(pubKey, entry);
             fresh.Enqueue(entry);
         }

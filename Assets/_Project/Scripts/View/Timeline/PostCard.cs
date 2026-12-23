@@ -37,7 +37,7 @@ public sealed class PostCard : MonoBehaviour
         Post = post;
         IsFlying = false;
         rigid.isKinematic = true;
-        foreach (var t in new[] { author, time, relays, body }) if (t.font != font) t.font = font;
+        foreach (var t in (ReadOnlySpan<TextMeshPro>)[author, time, relays, body]) if (t.font != font) t.font = font;
         SetHeight(height);
 
         // 投稿者ごとに決まった色。アイコンが無い人はこの色のオーナメント、ある人は額縁の色になる
@@ -49,10 +49,10 @@ public sealed class PostCard : MonoBehaviour
 
         subscription?.Dispose();
         var bag = new CompositeDisposable();
-        post.AuthorName.Subscribe(x => author.text = x).AddTo(bag);
+        post.AuthorName.Subscribe(author, static (x, label) => label.text = x).AddTo(bag);
         post.PictureUrl.Subscribe(x => LoadAvatarAsync(x, avatars).Forget()).AddTo(bag);
-        post.Time.Subscribe(x => time.text = x).AddTo(bag);
-        post.Relays.Subscribe(x => relays.text = x).AddTo(bag);
+        post.Time.Subscribe(time, static (x, label) => label.text = x).AddTo(bag);
+        post.Relays.Subscribe(relays, static (x, label) => label.text = x).AddTo(bag);
         subscription = bag;
         gameObject.SetActive(true);
     }

@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using MemoryPack;
 using Microsoft.Extensions.Logging;
-using ZLogger;
 
 namespace XmasNostr.Model.Settings;
 
@@ -12,28 +11,19 @@ public interface ISettingsStore
     void Save(AppSettings settings);
 }
 
-public sealed class SettingsStore : ISettingsStore
+public sealed class SettingsStore(string path, ILogger<SettingsStore> logger) : ISettingsStore
 {
-    readonly string path;
-    readonly ILogger<SettingsStore> logger;
-
-    public SettingsStore(string path, ILogger<SettingsStore> logger)
-    {
-        this.path = path;
-        this.logger = logger;
-    }
-
     public AppSettings Load()
     {
         try
         {
-            if (File.Exists(path)) return MemoryPackSerializer.Deserialize<AppSettings>(File.ReadAllBytes(path)) ?? new AppSettings();
+            if (File.Exists(path)) return MemoryPackSerializer.Deserialize<AppSettings>(File.ReadAllBytes(path)) ?? new();
         }
         catch (Exception e)
         {
-            logger.ZLogWarning($"settings load failed, using defaults: {e.Message}");
+            logger.SettingsLoadFailed(e.Message);
         }
-        return new AppSettings();
+        return new();
     }
 
     public void Save(AppSettings settings)
@@ -48,7 +38,7 @@ public sealed class SettingsStore : ISettingsStore
         }
         catch (Exception e)
         {
-            logger.ZLogWarning($"settings save failed: {e.Message}");
+            logger.SettingsSaveFailed(e.Message);
         }
     }
 }

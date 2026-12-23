@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.Json;
 using NUnit.Framework;
 using XmasNostr.Model.Nostr;
@@ -10,9 +11,15 @@ public class NostrTests
 {
     static NostrEvent Parse(string json)
     {
-        using var doc = JsonDocument.Parse(json);
-        Assert.That(NostrEvent.TryParse(doc.RootElement, out var ev), Is.True);
+        Assert.That(TryParse(json, out var ev), Is.True);
         return ev;
+    }
+
+    static bool TryParse(string json, out NostrEvent ev)
+    {
+        var ok = RelayMessage.TryRead(Encoding.UTF8.GetBytes($"[\"EVENT\",\"s\",{json}]"), out var message);
+        ev = message.Event;
+        return ok;
     }
 
     static string SamplePath => System.IO.Path.Combine(UnityEngine.Application.dataPath, "_Project/Tests/EditMode/sample-events.json");
@@ -24,7 +31,7 @@ public class NostrTests
         using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(SamplePath));
         foreach (var e in doc.RootElement.EnumerateArray())
         {
-            Assert.That(NostrEvent.TryParse(e, out var ev), Is.True);
+            var ev = Parse(e.GetRawText());
             Assert.That(NostrEventVerifier.Verify(ev), Is.True, ev.Id);
             Assert.That(NostrEventVerifier.Verify(ev with { Content = ev.Content + "!" }), Is.False, "改ざんを検出できること");
             count++;
@@ -36,10 +43,7 @@ public class NostrTests
     public void 壊れたイベントは例外を出さずに捨てる()
     {
         foreach (var json in new[] { "{}", "[]", "1", "{\"id\":1,\"tags\":[]}", "{\"id\":\"a\",\"pubkey\":\"b\",\"created_at\":\"x\",\"kind\":1,\"tags\":[],\"content\":\"\",\"sig\":\"\"}" })
-        {
-            using var doc = JsonDocument.Parse(json);
-            Assert.That(NostrEvent.TryParse(doc.RootElement, out _), Is.False, json);
-        }
+            Assert.That(TryParse(json, out _), Is.False, json);
         var bogus = Parse("{\"id\":\"zz\",\"pubkey\":\"b\",\"created_at\":1,\"kind\":1,\"tags\":[],\"content\":\"\",\"sig\":\"\"}");
         Assert.That(NostrEventVerifier.Verify(bogus), Is.False);
     }
@@ -54,7 +58,7 @@ public class NostrTests
     [Test]
     public void 閲覧注意タグを読める()
     {
-        var ev = new NostrEvent("", "", 0, 1, new List<IReadOnlyList<string>> { new[] { "content-warning", "ネタバレ" } }, "", "");
+        var ev = new NostrEvent("", "", 0, 1, new[] { new[] { "content-warning", "ネタバレ" } }, "", "");
         Assert.That(ev.ContentWarning, Is.EqualTo("ネタバレ"));
     }
 }

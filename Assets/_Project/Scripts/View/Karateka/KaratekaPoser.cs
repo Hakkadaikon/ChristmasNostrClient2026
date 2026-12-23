@@ -31,7 +31,7 @@ public sealed class KaratekaPoser
         var pelvisY = Mathf.Lerp(rig.HipHeight - 0.2f, rig.HipHeight - 0.075f + bob, run);
         var sway = (rightExtend - 0.5f) * 2;
         var lean = Mathf.Lerp(2, 11 * amplitude, run);
-        var pelvisRest = rig.Rest("pelvis");
+        var pelvisRest = rig.Rest(BoneId.Pelvis);
         var pelvis = Quaternion.Euler(lean * 0.5f, -sway * 6, 0);
         var chest = Quaternion.Euler(lean, -sway * 17, 0);
         var head = Quaternion.Euler(lean * 0.2f, 0, 0);
@@ -56,8 +56,8 @@ public sealed class KaratekaPoser
     void PoseArm(int arm, float extend, Quaternion chest)
     {
         var side = arm == 0 ? -1f : 1f;
-        rig.SetClavicle(arm, chest, Mathf.Lerp(-8, 14, extend));
-        var chestPos = rig.transform.InverseTransformPoint(rig.Bone("spine_03").position);
+        rig.SetClavicle(arm, Mathf.Lerp(-8, 14, extend));
+        var chestPos = rig.ChestPosition;
         // 引き手は脇の横・手のひら上、突き手は水月の高さの正中線・手のひら下
         var chamber = chestPos + chest * new Vector3(side * 0.205f, -0.03f, 0.0f);
         var reach = new Vector3(side * 0.03f, chestPos.y + 0.13f, chestPos.z + 0.72f);

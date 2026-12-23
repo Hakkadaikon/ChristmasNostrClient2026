@@ -1,0 +1,45 @@
+using System;
+using System.Text.Json;
+
+namespace XmasNostr.Model.Nostr;
+
+public enum RelayMessageType { Event, Eose, Closed, Notice }
+
+/// <summary>リレーから届く通知。</summary>
+/// <param name="Subscription">購読の名前（Notice では null）</param>
+/// <param name="Text">Notice の文面（それ以外は null）</param>
+/// <param name="Event">Event の中身（それ以外は null）</param>
+public readonly record struct RelayMessage(RelayMessageType Type, string Subscription, string Text, NostrEvent Event)
+{
+    /// <summary>受信したバイト列から、途中の木構造を作らずに直接読む。壊れたものや使わない種類は false。</summary>
+    public static bool TryRead(ReadOnlySpan<byte> utf8, out RelayMessage message)
+    {
+        message = default;
+        try
+        {
+            var reader = new Utf8JsonReader(utf8);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray) return false;
+            if (!reader.Read() || reader.TokenType != JsonTokenType.String) return false;
+            RelayMessageType type;
+            if (reader.ValueTextEquals("EVENT"u8)) type = RelayMessageType.Event;
+            else if (reader.ValueTextEquals("EOSE"u8)) type = RelayMessageType.Eose;
+            else if (reader.ValueTextEquals("CLOSED"u8)) type = RelayMessageType.Closed;
+            else if (reader.ValueTextEquals("NOTICE"u8)) type = RelayMessageType.Notice;
+            else return false;
+
+            if (!reader.Read() || reader.TokenType != JsonTokenType.String) return false;
+            var text = reader.GetString();
+            NostrEvent ev = null;
+            if (type == RelayMessageType.Event && (!reader.Read() || !NostrEvent.TryRead(ref reader, out ev))) return false;
+
+            // 最後まで正しい JSON であることを確かめる
+            while (reader.Read()) { }
+            message = type == RelayMessageType.Notice ? new(type, null, text, null) : new(type, text, null, ev);
+            return true;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+}

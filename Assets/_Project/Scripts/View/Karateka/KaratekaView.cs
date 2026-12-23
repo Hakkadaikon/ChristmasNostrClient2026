@@ -109,7 +109,7 @@ public sealed class KaratekaView : MonoBehaviour
         punchesLeft -= impacts;
         for (var i = 0; i < impacts; i++) vm.RegisterPunch();
         sfx.Punch();
-        var hand = rig.Bone(clock.LastHandIsRight ? "middle_01_r" : "middle_01_l");
+        var hand = rig.Bone(clock.LastHandIsRight ? BoneId.Middle01R : BoneId.Middle01L);
         fistAir.transform.SetPositionAndRotation(hand.position + rig.transform.forward * 0.1f, rig.transform.rotation);
         fistAir.Emit(5);
     }

@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using R3;
 using ZLinq;
-using ZLogger;
 
 namespace XmasNostr.Model.Nostr;
 
@@ -89,7 +88,7 @@ public sealed class NostrTimelineService : INostrTimelineService
             }
             catch (Exception e)
             {
-                logger.ZLogWarning($"profile request failed: {e.GetType().Name} {e.Message}"); // 返事が無い分は後で聞き直す
+                logger.ProfileRequestFailed(e.GetType().Name, e.Message); // 返事が無い分は後で聞き直す
             }
         }
     }
@@ -108,7 +107,7 @@ public sealed class NostrTimelineService : INostrTimelineService
             if (ev.CreatedAt > DateTimeOffset.UtcNow.Add(MaxFuture).ToUnixTimeSeconds()) return;
             if (!NostrEventVerifier.Verify(ev))
             {
-                logger.ZLogWarning($"invalid signature from {host}: {ev.Id}");
+                logger.InvalidSignature(host, ev.Id);
                 return;
             }
         }

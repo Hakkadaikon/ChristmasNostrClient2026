@@ -17,7 +17,7 @@ public sealed class KaratekaViewModel : IDisposable
     {
         this.settings = settings;
         this.milestonePublisher = milestonePublisher;
-        resetSubscription = ResetCommand.Subscribe(_ => settings.TotalPunches.Value = 0);
+        resetSubscription = ResetCommand.Subscribe(settings, static (_, s) => s.TotalPunches.Value = 0);
     }
 
     public ReadOnlyReactiveProperty<long> PunchCount => settings.TotalPunches;

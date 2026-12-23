@@ -84,14 +84,15 @@ public class KaratekaTests
     [TearDown]
     public void TearDown() => Object.DestroyImmediate(model);
 
-    Vector3 Fist(string side) => rig.transform.InverseTransformPoint(rig.Bone("middle_01_" + side).position);
+    Transform Bone(string name) => rig.Bone(BoneIdNames.TryParse(name, out var id) ? id : throw new System.ArgumentException(name));
+    Vector3 Fist(string side) => rig.transform.InverseTransformPoint(Bone("middle_01_" + side).position);
 
     [TestCase(0.9f, "r", "l")]
     [TestCase(1.9f, "l", "r")]
     public void 突いた拳は正中線の前へ_引き手は脇に構える(float punch, string front, string back)
     {
         poser.Apply(0, 0, 0, punch);
-        var chest = rig.transform.InverseTransformPoint(rig.Bone("spine_03").position);
+        var chest = rig.transform.InverseTransformPoint(Bone("spine_03").position);
         Assert.That(Fist(front).z - chest.z, Is.GreaterThan(0.5f), "前へ伸びる");
         Assert.That(Mathf.Abs(Fist(front).x), Is.LessThan(0.12f), "体の正面");
         Assert.That(Fist(back).z - chest.z, Is.LessThan(0.2f), "引き手");
@@ -131,9 +132,9 @@ public class KaratekaTests
         poser.Apply(0, 0, 0, 0.9f);
         foreach (var finger in new[] { "index", "middle", "ring", "pinky" })
         {
-            var hand = rig.Bone("hand_r").position;
-            var knuckle = rig.Bone(finger + "_01_r").position;
-            var tip = rig.Bone(finger + "_03_r").position;
+            var hand = Bone("hand_r").position;
+            var knuckle = Bone(finger + "_01_r").position;
+            var tip = Bone(finger + "_03_r").position;
             Assert.That((tip - hand).magnitude, Is.LessThan((knuckle - hand).magnitude + 0.01f), finger);
         }
     }
@@ -147,7 +148,7 @@ public class KaratekaTests
                 poser.Apply(run, stride, 5, stride * 3);
                 foreach (var s in new[] { "l", "r" })
                 {
-                    var foot = rig.transform.InverseTransformPoint(rig.Bone("foot_" + s).position);
+                    var foot = rig.transform.InverseTransformPoint(Bone("foot_" + s).position);
                     Assert.That(foot.y, Is.GreaterThan(rig.AnkleHeight - 0.02f), $"run={run} stride={stride:F2} {s}");
                 }
             }

@@ -23,11 +23,11 @@ public sealed class TimelineView : MonoBehaviour
     [SerializeField] internal float regionHeight = 5.2f;
     [SerializeField] internal GameObject emptyMessage;
 
-    readonly Dictionary<PostViewModel, PostCard> active = new();
-    readonly Dictionary<PostViewModel, float> heights = new();
+    readonly Dictionary<PostViewModel, PostCard> active = [];
+    readonly Dictionary<PostViewModel, float> heights = [];
     readonly Stack<PostCard> pool = new();
-    readonly HashSet<PostViewModel> visible = new();
-    readonly List<PostViewModel> leaving = new();
+    readonly HashSet<PostViewModel> visible = [];
+    readonly List<PostViewModel> leaving = [];
     TimelineLayout layout;
     Func<int, float> heightOf;
     TimelineViewModel vm;
@@ -45,10 +45,10 @@ public sealed class TimelineView : MonoBehaviour
         oneLine = measurer.GetPreferredValues("あ", 100, 100).y;
         lineStep = measurer.GetPreferredValues("あ\nあ", 100, 100).y - oneLine;
 
-        vm.Posts.ObserveAdd().Subscribe(e => layout.OnInserted(e.Index, MeasureHeight(e.Value))).AddTo(this);
-        vm.Posts.ObserveRemove().Subscribe(e => heights.Remove(e.Value)).AddTo(this);
-        vm.PostCount.Subscribe(x => emptyMessage.SetActive(x == 0)).AddTo(this);
-        Observable.Interval(TimeSpan.FromSeconds(10)).Subscribe(_ => vm.RefreshTimes()).AddTo(this);
+        vm.Posts.ObserveAdd().Subscribe(this, static (e, self) => self.layout.OnInserted(e.Index, self.MeasureHeight(e.Value))).AddTo(this);
+        vm.Posts.ObserveRemove().Subscribe(heights, static (e, h) => h.Remove(e.Value)).AddTo(this);
+        vm.PostCount.Subscribe(emptyMessage, static (x, message) => message.SetActive(x == 0)).AddTo(this);
+        Observable.Interval(TimeSpan.FromSeconds(10)).Subscribe(vm, static (_, model) => model.RefreshTimes()).AddTo(this);
     }
 
     public void ScrollBy(float amount) => layout.ScrollBy(amount);

@@ -9,10 +9,13 @@
 /Tools/NuGet/out/
 /Tools/NuGet/obj/
 /Tools/NuGet/bin/
+/Tools/Generators/obj/
+/Tools/Generators/bin/
 .vs/
 .idea/
 *.csproj
 !/Tools/NuGet/NuGetDeps.csproj
+!/Tools/Generators/XmasNostr.Generators.csproj
 *.sln
 *.slnx
 *.user

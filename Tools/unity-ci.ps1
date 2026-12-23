@@ -13,7 +13,10 @@ if ($Step -eq 'check') {
   $p = Start-Process $exe -PassThru -ArgumentList @('-capture', "`"$results\check`"", '-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900', '-logFile', "`"$root\Logs\player.log`"")
   $null = $p.Handle
   if (-not $p.WaitForExit(80000)) { $p.Kill(); Write-Host 'TIMEOUT'; exit 1 }
-  Get-Content "$results\check\result.txt" -Encoding UTF8
+  $report = Get-Content "$results\check\result.txt" -Encoding UTF8
+  $report
+  # 途中で窓を閉じると終了コードは 0 になるので、最後まで進んだことも確かめる
+  if ($report -notcontains 'PASSED') { Write-Host 'NOT PASSED'; exit 1 }
   exit $p.ExitCode
 }
 $log = "$root\Logs\$Step.log"
