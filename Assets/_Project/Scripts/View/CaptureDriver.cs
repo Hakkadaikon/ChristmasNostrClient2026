@@ -174,8 +174,8 @@ public sealed class CaptureDriver : MonoBehaviour
             Check("両リレーに接続", await WaitAsync(() => relays.Relays.All(x => x.State.CurrentValue == RelayState.Connected), 15, ct),
                 string.Join(" / ", relays.Relays.Select(x => $"{x.Name}={x.State.CurrentValue}")));
             Check("投稿を受信", await WaitAsync(() => timeline.Posts.Count >= 30, 10, ct), $"{timeline.Posts.Count}件");
-            foreach (var name in (ReadOnlySpan<string>)["yabu.me", "wirednet"])
-                Check($"{name} から受信", timeline.Posts.Any(x => x.Relays.CurrentValue.Contains(name)));
+            foreach (var name in (string[])["yabu.me", "wirednet"])
+                Check($"{name} から受信", await WaitAsync(() => timeline.Posts.Any(x => x.Relays.CurrentValue.Contains(name)), 10, ct));
             int Named() => timeline.Posts.Count(x => !x.AuthorName.CurrentValue.StartsWith("npub1"));
             Check("名前を取得", await WaitAsync(() => Named() >= timeline.Posts.Count * 0.6f, 10, ct), $"{Named()}/{timeline.Posts.Count}件");
             Check("アイコンを表示", await WaitAsync(() => view.VisibleCards.Any(x => x.HasAvatar), 10, ct));

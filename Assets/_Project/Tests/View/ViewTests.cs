@@ -57,6 +57,17 @@ public class AvatarTests
     }
 
     [Test]
+    public void 並んでいる看板は_飛んでいる看板の邪魔をしない()
+    {
+        Assert.That(card.box.isTrigger, Is.True, "列にいる間はクリックだけを受ける");
+        card.Launch(new XmasNostr.ViewModel.Pitch(30).Knockback, 0, card.transform.position);
+        card.LeaveRow();
+        Assert.That((card.box.enabled, card.box.isTrigger), Is.EqualTo((true, false)), "飛んだら地面に当たる");
+        card.Release();
+        Assert.That(card.box.isTrigger, Is.True, "使い回すときは元に戻る");
+    }
+
+    [Test]
     public void 画像があれば額縁を_無ければオーナメントを出す()
     {
         var texture = AvatarCache.ToTexture(new byte[XmasNostr.Model.Images.AvatarDecoder.Size * XmasNostr.Model.Images.AvatarDecoder.Size * 4]);

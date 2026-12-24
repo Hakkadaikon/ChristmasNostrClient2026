@@ -123,7 +123,8 @@ public sealed class PostCard : MonoBehaviour
     public void Launch(Knockback knockback, float sideways, Vector3 hitPoint)
     {
         IsFlying = true;
-        box.enabled = false; // 隣の看板に当たって手前へ跳ね返らないように、列を抜けるまでは素通りさせる
+        box.enabled = false; // 殴った人にぶつからないように、離れるまでは素通りさせる
+        box.isTrigger = false;
         Hovered = false;
         rigid.isKinematic = false;
         rigid.linearVelocity = new Vector3(sideways * 0.35f, knockback.Up, knockback.Forward);
@@ -132,7 +133,7 @@ public sealed class PostCard : MonoBehaviour
         rigid.angularVelocity = new Vector3(5f - arm.y * 3f, arm.x * 2.4f, -arm.x * 1.6f) * knockback.Spin;
     }
 
-    /// <summary>看板の列を抜けた。ここからは地面に当たる。</summary>
+    /// <summary>殴った人から離れた。ここからは地面に当たる。</summary>
     public void LeaveRow() => box.enabled = true;
 
     public void Release()
@@ -147,6 +148,7 @@ public sealed class PostCard : MonoBehaviour
         }
         Hovered = false;
         hover = shake = 0;
+        box.isTrigger = true;
         gameObject.SetActive(false);
     }
 

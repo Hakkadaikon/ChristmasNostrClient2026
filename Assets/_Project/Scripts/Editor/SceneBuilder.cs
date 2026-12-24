@@ -419,6 +419,7 @@ public static class SceneBuilder
         var root = new GameObject("PostCard");
         var card = root.AddComponent<PostCard>();
         card.box = root.AddComponent<BoxCollider>();
+        card.box.isTrigger = true; // 並んでいる間はクリックだけを受け、飛んできた看板を引っかけない
         card.rigid = root.AddComponent<Rigidbody>();
         card.rigid.isKinematic = true;
         card.rigid.mass = 2;
