@@ -48,7 +48,8 @@ public sealed class Sfx : MonoBehaviour
         source.PlayOneShot(punch, 0.5f);
     }
 
-    public void Hit() => source.PlayOneShot(hit);
+    /// <param name="shock">豪速球の勢い (0〜1)。強いほど大きな音にする</param>
+    public void Hit(float shock) => source.PlayOneShot(hit, 1 + shock * 0.7f);
     public void Toss() => source.PlayOneShot(toss, 0.7f);
     public void Bell() => source.PlayOneShot(bell, 0.6f);
 }

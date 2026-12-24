@@ -22,7 +22,7 @@ public sealed class PostCard : MonoBehaviour
     MaterialPropertyBlock block, avatarBlock;
     IDisposable subscription;
     int avatarRequest;
-    float hover;
+    float hover, shake;
 
     public PostViewModel Post { get; private set; }
     public float Height { get; private set; }
@@ -109,19 +109,25 @@ public sealed class PostCard : MonoBehaviour
         var edge = new Vector3(0, overTop ? bottom : Top, 0);
         hover = Mathf.Lerp(hover, Hovered ? 1 : 0, 1 - Mathf.Exp(-14 * Time.deltaTime));
         transform.localPosition = edge + rotation * new Vector3(0, (overTop ? 0.5f : -0.5f) * Height, 0) + Vector3.back * hover * 0.22f;
-        transform.localRotation = rotation;
+        shake *= Mathf.Exp(-3.5f * Time.deltaTime);
+        transform.localRotation = rotation * Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 42 + Top * 2) * shake * 4);
         ornamentRoot.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 1.7f + Top) * 7);
     }
 
+    /// <summary>近くを豪速球が通ったときに揺れる。強さは 0〜1。</summary>
+    public void Shake(float strength) => shake = Mathf.Max(shake, strength);
+
     /// <summary>雪玉の勢いを受けて飛んでいく。</summary>
-    public void Launch(Vector3 velocity, Vector3 hitPoint)
+    /// <param name="sideways">雪玉の横向きの速さ (m/s)</param>
+    public void Launch(Knockback knockback, float sideways, Vector3 hitPoint)
     {
         IsFlying = true;
         Hovered = false;
         rigid.isKinematic = false;
-        rigid.linearVelocity = new Vector3(velocity.x * 0.35f, 5.2f, 8.5f);
+        rigid.linearVelocity = new Vector3(sideways * 0.35f, knockback.Up, knockback.Forward);
         var arm = transform.InverseTransformPoint(hitPoint);
-        rigid.angularVelocity = new Vector3(5f - arm.y * 3f, arm.x * 2.4f, -arm.x * 1.6f);
+        rigid.maxAngularVelocity = 60; // 既定の7では豪速球の回転が頭打ちになる
+        rigid.angularVelocity = new Vector3(5f - arm.y * 3f, arm.x * 2.4f, -arm.x * 1.6f) * knockback.Spin;
     }
 
     public void Release()
@@ -135,7 +141,7 @@ public sealed class PostCard : MonoBehaviour
             rigid.isKinematic = true;
         }
         Hovered = false;
-        hover = 0;
+        hover = shake = 0;
         gameObject.SetActive(false);
     }
 

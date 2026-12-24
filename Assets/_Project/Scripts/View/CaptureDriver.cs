@@ -6,6 +6,8 @@ using Cysharp.Threading.Tasks;
 using R3;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using VContainer;
 using XmasNostr.Model.Nostr;
 using XmasNostr.View.Benchmarks;
@@ -70,6 +72,47 @@ public sealed class CaptureDriver : MonoBehaviour
         await UniTask.DelayFrame(3, cancellationToken: ct);
     }
 
+    /// <summary>仮想のマウスで、左右の長押しとホイールクリックを確かめる。</summary>
+    async UniTask CheckMouseAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, CancellationToken ct)
+    {
+        var mouse = InputSystem.AddDevice<Mouse>();
+        async UniTask HoldAsync(MouseButton? button, float seconds)
+        {
+            var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(2).First();
+            var state = new MouseState { position = thrower.cam.WorldToScreenPoint(target.transform.position) };
+            if (button is { } b) state = state.WithButton(b);
+            for (var end = Time.time + seconds; Time.time < end;)
+            {
+                InputSystem.QueueStateEvent(mouse, state);
+                await UniTask.Yield(ct);
+                thrower.Operate(mouse, true);
+            }
+        }
+        try
+        {
+            await HoldAsync(null, 0.2f);
+            var opened = view.VisibleCards.Count(x => x.Post.IsExpanded.CurrentValue);
+            await HoldAsync(MouseButton.Middle, 0.2f);
+            Check("ホイールクリックで看板を開く", view.VisibleCards.Count(x => x.Post.IsExpanded.CurrentValue) == opened + 1);
+            foreach (var (button, name) in ((MouseButton, string)[])[(MouseButton.Left, "左"), (MouseButton.Right, "右")])
+            {
+                await HoldAsync(null, 0.6f);
+                var before = timeline.BlownCount.CurrentValue;
+                await HoldAsync(button, 1.5f);
+                var held = timeline.BlownCount.CurrentValue;
+                if (button == MouseButton.Right) await ShotAsync("10-rapid", ct);
+                await HoldAsync(null, 0.8f);
+                var released = timeline.BlownCount.CurrentValue;
+                await HoldAsync(null, 0.8f);
+                Check($"{name}の長押しで連投", held - before >= 3 && timeline.BlownCount.CurrentValue == released, $"1.5秒で {held - before}件");
+            }
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(mouse);
+        }
+    }
+
     async UniTaskVoid RunAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, KaratekaViewModel karateka,
         KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, CancellationToken ct)
     {
@@ -103,7 +146,7 @@ public sealed class CaptureDriver : MonoBehaviour
             // 雪玉
             var card = view.VisibleCards.OrderByDescending(x => x.Top).Skip(1).First();
             var (id, count) = (card.Post.Id, timeline.Posts.Count);
-            thrower.Throw(card.transform.position + new Vector3(1.2f, 0.1f, -0.1f), card, card.transform);
+            thrower.Throw(card.transform.position + new Vector3(1.2f, 0.1f, -0.1f), card, card.transform, new Pitch(settings.SnowballSpeed.Value));
             await UniTask.Delay(250, cancellationToken: ct);
             await ShotAsync("3-throw", ct);
             Check("雪玉が命中して投稿が消える", await WaitAsync(() => timeline.Posts.All(x => x.Id != id), 2, ct));
@@ -112,6 +155,23 @@ public sealed class CaptureDriver : MonoBehaviour
             Check("雪だるまが命中を解説", guide.Speech.CurrentValue.Contains("命中"));
             timeline.RestoreCommand.Execute(Unit.Default);
             Check("投稿を戻せる", timeline.Posts.Any(x => x.Id == id) && timeline.Posts.Count >= count);
+
+            // 速さで飛び方が変わる
+            var forward = 0f;
+            foreach (var (speed, name) in ((float, string)[])[(settings.SnowballSpeed.Min, "7-slow"), (settings.SnowballSpeed.Max, "8-fast"), (Pitch.SuperFast, "9-super")])
+            {
+                var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(2).First();
+                thrower.Throw(target.transform.position + new Vector3(1.2f, 0.1f, -0.1f), target, target.transform, new Pitch(speed));
+                await WaitAsync(() => target.IsFlying, 3, ct);
+                var launched = target.rigid.linearVelocity.z;
+                Check($"時速{speed:F0}kmで飛ぶ", target.IsFlying && launched > forward, $"奥へ {launched:F1} m/秒");
+                forward = launched;
+                await UniTask.Delay(200, cancellationToken: ct);
+                await ShotAsync(name, ct);
+                await UniTask.Delay(600, cancellationToken: ct);
+            }
+            await CheckMouseAsync(timeline, view, thrower, ct);
+            timeline.RestoreCommand.Execute(Unit.Default);
 
             // 過去へ
             view.ScrollBy(400);

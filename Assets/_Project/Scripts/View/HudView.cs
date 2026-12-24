@@ -18,8 +18,8 @@ public sealed class HudView : MonoBehaviour
     [SerializeField] internal TMP_Text[] relayLabels;
     [SerializeField] internal Button settingsButton, closeButton, restoreButton, topButton, resetButton;
     [SerializeField] internal GameObject settingsPanel;
-    [SerializeField] internal Slider punchSlider, runSlider, snowSlider, sfxSlider;
-    [SerializeField] internal TMP_Text punchValue, runValue, snowValue, sfxValue;
+    [SerializeField] internal Slider punchSlider, runSlider, ballSlider, snowSlider, sfxSlider;
+    [SerializeField] internal TMP_Text punchValue, runValue, ballValue, snowValue, sfxValue;
 
     [Inject]
     public void Construct(TimelineViewModel timeline, TimelineView timelineView, KaratekaViewModel karateka, SettingsViewModel settings, RelayStatusViewModel relays)
@@ -59,6 +59,7 @@ public sealed class HudView : MonoBehaviour
 
         Bind(punchSlider, punchValue, settings.PunchesPerSecond, "{0:F1} 本/秒");
         Bind(runSlider, runValue, settings.RunSpeed, "{0:F1} m/秒");
+        Bind(ballSlider, ballValue, settings.SnowballSpeed, "{0:F0} km/h");
         Bind(snowSlider, snowValue, settings.SnowAmount, "{0:F0}%", 100);
         Bind(sfxSlider, sfxValue, settings.SfxVolume, "{0:F0}%", 100);
     }

@@ -69,11 +69,12 @@ public sealed class TimelineView : MonoBehaviour
     }
 
     /// <summary>命中した看板を吹き飛ばす。既に無ければ false。</summary>
-    public bool BlowAway(PostCard card, Vector3 velocity, Vector3 hitPoint)
+    public bool BlowAway(PostCard card, Knockback knockback, float sideways, Vector3 hitPoint)
     {
         var post = card.Post;
         if (post is null || card.IsFlying || !active.Remove(post)) return false;
-        card.Launch(velocity, hitPoint);
+        card.Launch(knockback, sideways, hitPoint);
+        foreach (var near in active.Values) near.Shake(knockback.Shock / (1 + Mathf.Abs(near.Top - card.Top) * 0.4f));
         vm.BlowAway(post.Id);
         RecycleLaterAsync(card, destroyCancellationToken).Forget();
         return true;

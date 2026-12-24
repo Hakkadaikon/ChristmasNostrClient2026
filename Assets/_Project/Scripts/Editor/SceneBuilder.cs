@@ -713,6 +713,8 @@ public static class SceneBuilder
         var burstShape = view.burst.shape;
         burstShape.shapeType = ParticleSystemShapeType.Sphere;
         burstShape.radius = 0.16f;
+        var burstMain = view.burst.main;
+        burstMain.maxParticles = 1500; // 超豪速球の連投でも雪煙が途切れない
 
         var ball = Part("Snowball", null, SaveMesh("SnowballMesh", MeshFactory.LumpySphere(28, 0.3f, 4, 2)), snow, Vector3.zero, Vector3.one * 0.36f);
         var trail = Puff("Trail", ball.transform, 0.5f, 0.12f, 0.45f, 0.4f);
@@ -877,14 +879,15 @@ public static class SceneBuilder
         hud.postCount = Label("Label", count, "", 20, Cream, TextAlignmentOptions.Center, new Vector2(0, -10), new Vector2(170, 34));
 
         // 設定
-        var panel = Rect("SettingsPanel", go.transform, bottomRight, bottomRight, new Vector2(-24, 92), new Vector2(460, 478));
+        var panel = Rect("SettingsPanel", go.transform, bottomRight, bottomRight, new Vector2(-24, 92), new Vector2(460, 558));
         Panel(panel, new Color(0.05f, 0.08f, 0.17f, 0.95f));
         Label("Title", panel, "設定", 27, Cream, TextAlignmentOptions.Left, new Vector2(30, -20), new Vector2(200, 40));
         hud.closeButton = MakeButton("Close", panel, "閉じる", new Color(1, 1, 1, 0.16f), topRight, topRight, new Vector2(-22, -20), new Vector2(104, 42));
         (hud.punchSlider, hud.punchValue) = SliderRow(panel, "突きの速さ", -82);
         (hud.runSlider, hud.runValue) = SliderRow(panel, "走る速さ", -162);
-        (hud.snowSlider, hud.snowValue) = SliderRow(panel, "雪の量", -242);
-        (hud.sfxSlider, hud.sfxValue) = SliderRow(panel, "効果音の大きさ", -322);
+        (hud.ballSlider, hud.ballValue) = SliderRow(panel, "雪玉の速さ", -242);
+        (hud.snowSlider, hud.snowValue) = SliderRow(panel, "雪の量", -322);
+        (hud.sfxSlider, hud.sfxValue) = SliderRow(panel, "効果音の大きさ", -402);
         hud.resetButton = MakeButton("Reset", panel, "突きの本数を0に戻す", new Color(1, 1, 1, 0.16f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(400, 48));
         hud.settingsPanel = panel.gameObject;
 

@@ -45,7 +45,7 @@ public sealed class PostViewModel
 
     /// <summary>閲覧注意の投稿は、開くまで本文を伏せる。</summary>
     public string DisplayBody => contentWarning is not null && !isExpanded.Value
-        ? $"【閲覧注意】{contentWarning}\n右クリックで表示"
+        ? $"【閲覧注意】{contentWarning}\nホイールクリックか E キーで表示"
         : body;
 
     public void ToggleExpanded() => isExpanded.Value = !isExpanded.Value;
