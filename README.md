@@ -8,6 +8,7 @@
 |---|---|
 | 看板を左クリック（長押しで連投） | 雪玉を投げて投稿を吹き飛ばす。速い球ほど遠くへ飛ぶ（「投稿を戻す」で復元。リレー上の投稿は消えません） |
 | 看板を右クリック（長押しで連投） | 時速360kmの超豪速球。まわりの看板も揺れる |
+| スペースキー（または画面下のボタン） | 雪玉と空手家を切り替える。空手家にすると、クリックした看板へ跳びかかり、時速400kmの突きで吹き飛ばす（長押しで連続） |
 | 看板の上でホイールクリック、または E キー | 長い投稿・閲覧注意の投稿を開閉 |
 | マウスホイール | 過去の投稿へ。いちばん下で、さらに古い投稿を取得 |
 | 雪だるまをクリック | 次の解説へ |
@@ -82,7 +83,7 @@ flowchart TB
         TL["TimelineViewModel<br/>PostViewModel"]
         RS["RelayStatusViewModel"]
         SE["SettingsViewModel"]
-        KA["KaratekaViewModel"]
+        KA["KaratekaViewModel<br/>AttackViewModel"]
         SG["SnowmanGuideViewModel"]
     end
 

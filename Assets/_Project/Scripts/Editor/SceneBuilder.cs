@@ -874,6 +874,8 @@ public static class SceneBuilder
         hud.restoreButton = MakeButton("RestoreButton", go.transform, "投稿を戻す", Crimson, bottomLeft, bottomLeft, new Vector2(24, 24), new Vector2(236, 54));
         hud.restoreLabel = hud.restoreButton.GetComponentInChildren<TMP_Text>();
         hud.topButton = MakeButton("TopButton", go.transform, "最新の投稿へ", Pine, bottomLeft, bottomLeft, new Vector2(276, 24), new Vector2(200, 54));
+        hud.modeButton = MakeButton("ModeButton", go.transform, "雪玉", Navy, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(60, 24), new Vector2(440, 54));
+        hud.modeLabel = hud.modeButton.GetComponentInChildren<TMP_Text>();
         var count = Rect("PostCount", go.transform, bottomRight, bottomRight, new Vector2(-180, 24), new Vector2(170, 54));
         Panel(count, Navy, 1.3f).raycastTarget = false;
         hud.postCount = Label("Label", count, "", 20, Cream, TextAlignmentOptions.Center, new Vector2(0, -10), new Vector2(170, 34));

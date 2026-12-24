@@ -9,7 +9,8 @@ using XmasNostr.ViewModel;
 
 namespace XmasNostr.View;
 
-/// <summary>マウス操作。左で雪玉、右で超豪速球（どちらも長押しで連投）、ホイールクリックか E キーで看板の開閉、ホイールでスクロール。</summary>
+/// <summary>マウス操作。左で雪玉、右で超豪速球（どちらも長押しで連投）、ホイールクリックか E キーで看板の開閉、ホイールでスクロール。
+/// スペースキーで空手家に切り替えると、クリックした看板を空手家が突く。</summary>
 public sealed class SnowballThrower : MonoBehaviour
 {
     [SerializeField] internal Camera cam;
@@ -18,17 +19,23 @@ public sealed class SnowballThrower : MonoBehaviour
 
     readonly RaycastHit[] hits = new RaycastHit[16];
     readonly RepeatTrigger normalBall = new(0.2f), superBall = new(0.14f);
+    readonly ReadyTrigger punch = new();
     TimelineView timeline;
+    KaratekaView karateka;
+    AttackViewModel attack;
     SnowmanGuideViewModel guide;
     SettingsViewModel settings;
     Sfx sfx;
 
     [Inject]
-    public void Construct(TimelineView timelineView, SnowmanGuideViewModel guideViewModel, SettingsViewModel settingsViewModel, Sfx soundEffects)
+    public void Construct(TimelineView timelineView, SnowmanGuideViewModel guideViewModel, SettingsViewModel settingsViewModel,
+        KaratekaView karatekaView, AttackViewModel attackViewModel, Sfx soundEffects)
     {
         timeline = timelineView;
         guide = guideViewModel;
         settings = settingsViewModel;
+        karateka = karatekaView;
+        attack = attackViewModel;
         sfx = soundEffects;
     }
 
@@ -39,13 +46,19 @@ public sealed class SnowballThrower : MonoBehaviour
 
     internal void Operate(Mouse mouse, bool focused)
     {
+        var keyboard = Keyboard.current;
+        if (focused && keyboard is not null && keyboard.spaceKey.wasPressedThisFrame) attack.ToggleCommand.Execute(R3.Unit.Default);
         var position = mouse.position.ReadValue();
         var overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         var inside = position.x >= 0 && position.y >= 0 && position.x < Screen.width && position.y < Screen.height;
         var aiming = focused && inside && !overUi;
         var (left, right) = (mouse.leftButton, mouse.rightButton);
-        var throwNormal = normalBall.Update(aiming && left.wasPressedThisFrame, focused && left.isPressed, Time.deltaTime);
-        var throwSuper = superBall.Update(aiming && right.wasPressedThisFrame, focused && right.isPressed, Time.deltaTime);
+        var (leftPressed, rightPressed) = (aiming && left.wasPressedThisFrame, aiming && right.wasPressedThisFrame);
+        // 使わない方の引き金には「離した」と伝え、切り替えたときに押しっぱなしの分が続かないようにする
+        var (ball, fist) = attack.Mode.CurrentValue is AttackMode.Snowball ? (focused, false) : (false, focused);
+        var throwNormal = normalBall.Update(ball && leftPressed, ball && left.isPressed, Time.deltaTime);
+        var throwSuper = superBall.Update(ball && rightPressed, ball && right.isPressed, Time.deltaTime);
+        var strike = punch.Update(fist && (leftPressed || rightPressed), fist && (left.isPressed || right.isPressed), karateka.CanStrike);
         if (!aiming)
         {
             timeline.SetHover(null);
@@ -57,18 +70,18 @@ public sealed class SnowballThrower : MonoBehaviour
 
         var found = Pick(cam.ScreenPointToRay(position), out var hit, out var card);
         timeline.SetHover(card);
-        var toggle = mouse.middleButton.wasPressedThisFrame || Keyboard.current is { } keyboard && keyboard.eKey.wasPressedThisFrame;
+        var toggle = mouse.middleButton.wasPressedThisFrame || keyboard is not null && keyboard.eKey.wasPressedThisFrame;
         if (toggle && card != null) timeline.ToggleExpanded(card);
         if (!found) return;
         if (throwSuper) Throw(hit.point, card, hit.transform, new Pitch(Pitch.SuperFast));
-        if (!throwNormal) return;
+        if (strike && card != null) Strike(card, hit.point);
         if (card == null && hit.collider.GetComponentInParent<SnowmanView>() is { } snowman)
         {
-            if (!left.wasPressedThisFrame) return; // 長押しのまま通りかかっただけ
+            if (!leftPressed) return; // 長押しのまま通りかかっただけ
             snowman.Poke();
             guide.NextCommand.Execute(R3.Unit.Default);
         }
-        else Throw(hit.point, card, hit.transform, new Pitch(settings.SnowballSpeed.Value));
+        else if (throwNormal) Throw(hit.point, card, hit.transform, new Pitch(settings.SnowballSpeed.Value));
     }
 
     /// <summary>手前を空手家が横切っていても、看板を優先して狙えるようにする。</summary>
@@ -93,6 +106,24 @@ public sealed class SnowballThrower : MonoBehaviour
             card = c;
         }
         return nearest < float.MaxValue;
+    }
+
+    void Strike(PostCard card, Vector3 point)
+    {
+        var post = card.Post;
+        karateka.Strike(card.transform, point, at =>
+        {
+            var knockback = new Pitch(StrikeMotion.KilometersPerHour).Knockback;
+            Burst(at, knockback);
+            if (card.Post == post) timeline.BlowAway(card, knockback, 0, at);
+        });
+    }
+
+    void Burst(Vector3 point, Knockback knockback)
+    {
+        burst.transform.position = point + Vector3.back * 0.12f;
+        burst.Emit(70 + (int)(knockback.Shock * 180));
+        sfx.Hit(knockback.Shock);
     }
 
     public void Throw(Vector3 point, PostCard card, Transform hitTransform, Pitch pitch) =>
@@ -122,9 +153,7 @@ public sealed class SnowballThrower : MonoBehaviour
             ball.Rotate(620 * Time.deltaTime, 180 * Time.deltaTime, 0, Space.World);
         }
 
-        burst.transform.position = point + Vector3.back * 0.12f;
-        burst.Emit(70 + (int)(knockback.Shock * 180));
-        sfx.Hit(knockback.Shock);
+        Burst(point, knockback);
         Destroy(ball.gameObject, 0.6f);
         ball.GetComponent<Renderer>().enabled = false; // 尾を引く雪だけ少し残す
         if (card != null)
@@ -135,6 +164,6 @@ public sealed class SnowballThrower : MonoBehaviour
             if (gone) Pick(new Ray(eye, point - eye), out _, out card);
             if (card != null) timeline.BlowAway(card, knockback, (point.x - start.x) / flightTime, point);
         }
-        else if (hitTransform != null && hitTransform.GetComponentInParent<KaratekaView>() is { } karateka) karateka.OnSnowball();
+        else if (hitTransform != null && hitTransform.GetComponentInParent<KaratekaView>() != null) karateka.OnSnowball();
     }
 }

@@ -13,16 +13,17 @@ namespace XmasNostr.View;
 /// <summary>画面に重ねる表示。題名、リレーの状態、突きの本数、設定。</summary>
 public sealed class HudView : MonoBehaviour
 {
-    [SerializeField] internal TMP_Text versionLabel, punchCount, postCount, restoreLabel;
+    [SerializeField] internal TMP_Text versionLabel, punchCount, postCount, restoreLabel, modeLabel;
     [SerializeField] internal Image[] relayLamps;
     [SerializeField] internal TMP_Text[] relayLabels;
-    [SerializeField] internal Button settingsButton, closeButton, restoreButton, topButton, resetButton;
+    [SerializeField] internal Button settingsButton, closeButton, restoreButton, topButton, resetButton, modeButton;
     [SerializeField] internal GameObject settingsPanel;
     [SerializeField] internal Slider punchSlider, runSlider, ballSlider, snowSlider, sfxSlider;
     [SerializeField] internal TMP_Text punchValue, runValue, ballValue, snowValue, sfxValue;
 
     [Inject]
-    public void Construct(TimelineViewModel timeline, TimelineView timelineView, KaratekaViewModel karateka, SettingsViewModel settings, RelayStatusViewModel relays)
+    public void Construct(TimelineViewModel timeline, TimelineView timelineView, KaratekaViewModel karateka, SettingsViewModel settings,
+        RelayStatusViewModel relays, AttackViewModel attack)
     {
         versionLabel.text = $"v{Application.version}";
         karateka.PunchCount.Subscribe(x => punchCount.SetTextFormat("{0:N0}", x)).AddTo(this);
@@ -51,6 +52,13 @@ public sealed class HudView : MonoBehaviour
         OnClick(restoreButton, () => timeline.RestoreCommand.Execute(Unit.Default));
         timeline.IsAtTop.Subscribe(x => topButton.gameObject.SetActive(!x)).AddTo(this);
         OnClick(topButton, timelineView.ScrollToTop);
+
+        attack.Mode.Subscribe(x => modeLabel.text = x switch
+        {
+            AttackMode.Karate => "空手家のパンチ　<size=70%>スペースキーで雪玉へ</size>",
+            _ => "雪玉　<size=70%>スペースキーで空手家へ</size>",
+        }).AddTo(this);
+        OnClick(modeButton, () => attack.ToggleCommand.Execute(Unit.Default));
 
         settings.IsOpen.Subscribe(settingsPanel.SetActive).AddTo(this);
         OnClick(settingsButton, () => settings.ToggleOpenCommand.Execute(Unit.Default));

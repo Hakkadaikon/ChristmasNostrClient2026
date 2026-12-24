@@ -31,7 +31,7 @@ public sealed class CaptureDriver : MonoBehaviour
 
     [Inject]
     public void Construct(TimelineViewModel timeline, TimelineView timelineView, SnowballThrower thrower, KaratekaViewModel karateka,
-        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide)
+        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, AttackViewModel attack)
     {
         if (OutputDirectory is null) return;
         report = new StreamWriter(Path.Combine(OutputDirectory, "result.txt")) { AutoFlush = true };
@@ -47,7 +47,7 @@ public sealed class CaptureDriver : MonoBehaviour
         // 診断中にマウスが触れても結果が変わらないよう、操作を受け付けない
         thrower.enabled = false;
         foreach (var events in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude)) events.enabled = false;
-        RunAsync(timeline, timelineView, thrower, karateka, karatekaView, settings, relays, guide, destroyCancellationToken).Forget();
+        RunAsync(timeline, timelineView, thrower, karateka, karatekaView, settings, relays, guide, attack, destroyCancellationToken).Forget();
     }
 
     void Check(string title, bool ok, string detail = "")
@@ -73,10 +73,11 @@ public sealed class CaptureDriver : MonoBehaviour
     }
 
     /// <summary>仮想のマウスで、左右の長押しとホイールクリックを確かめる。</summary>
-    async UniTask CheckMouseAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, CancellationToken ct)
+    async UniTask CheckMouseAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, KaratekaViewModel karateka,
+        KaratekaView karatekaView, AttackViewModel attack, CancellationToken ct)
     {
-        var mouse = InputSystem.AddDevice<Mouse>();
-        async UniTask HoldAsync(MouseButton? button, float seconds)
+        var (mouse, keyboard) = (InputSystem.AddDevice<Mouse>(), InputSystem.AddDevice<Keyboard>());
+        async UniTask HoldAsync(MouseButton? button, float seconds, params Key[] keys)
         {
             var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(2).First();
             var state = new MouseState { position = thrower.cam.WorldToScreenPoint(target.transform.position) };
@@ -84,6 +85,7 @@ public sealed class CaptureDriver : MonoBehaviour
             for (var end = Time.time + seconds; Time.time < end;)
             {
                 InputSystem.QueueStateEvent(mouse, state);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
                 await UniTask.Yield(ct);
                 thrower.Operate(mouse, true);
             }
@@ -106,15 +108,41 @@ public sealed class CaptureDriver : MonoBehaviour
                 await HoldAsync(null, 0.8f);
                 Check($"{name}の長押しで連投", held - before >= 3 && timeline.BlownCount.CurrentValue == released, $"1.5秒で {held - before}件");
             }
+
+            await HoldAsync(null, 0.1f, Key.Space);
+            Check("スペースキーで空手家に切り替わる", attack.Mode.CurrentValue is AttackMode.Karate);
+            await HoldAsync(null, 0.4f);
+            var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(2).First();
+            var punches = karateka.PunchCount.CurrentValue;
+            await HoldAsync(MouseButton.Left, 0.03f);
+            for (var end = Time.time + 2; !target.IsFlying && Time.time < end;) await HoldAsync(null, 0.001f);
+            Check("空手家が看板まで跳んで突く", target.IsFlying && karatekaView.Position.y > 0.8f, $"高さ {karatekaView.Position.y:F1}m、奥へ {target.rigid.linearVelocity.z:F1} m/秒");
+            await ShotAsync("11-punch", ct);
+            await HoldAsync(null, 0.07f);
+            await ShotAsync("12-punch-after", ct);
+            Check("突きの本数に入る", karateka.PunchCount.CurrentValue > punches);
+            await HoldAsync(null, 1.2f);
+            Check("突いた看板が奥へ飛び去る", target.transform.position.z > 15, $"看板の奥 {target.transform.position.z:F1}m");
+            Check("地面に戻る", karatekaView.Position.y < 0.05f && karatekaView.CanStrike);
+            var blown = timeline.BlownCount.CurrentValue;
+            await HoldAsync(MouseButton.Left, 1.5f);
+            var strikes = timeline.BlownCount.CurrentValue - blown;
+            Check("長押しで突き続ける", strikes >= 3, $"1.5秒で {strikes}件");
+            await HoldAsync(null, 0.3f);
+            await ShotAsync("13-punch-rapid", ct);
+            await HoldAsync(null, 0.1f, Key.Space);
+            Check("スペースキーで雪玉に戻る", attack.Mode.CurrentValue is AttackMode.Snowball);
+            await HoldAsync(null, 0.8f);
         }
         finally
         {
             InputSystem.RemoveDevice(mouse);
+            InputSystem.RemoveDevice(keyboard);
         }
     }
 
     async UniTaskVoid RunAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, KaratekaViewModel karateka,
-        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, CancellationToken ct)
+        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, AttackViewModel attack, CancellationToken ct)
     {
         try
         {
@@ -169,8 +197,9 @@ public sealed class CaptureDriver : MonoBehaviour
                 await UniTask.Delay(200, cancellationToken: ct);
                 await ShotAsync(name, ct);
                 await UniTask.Delay(600, cancellationToken: ct);
+                Check("　手前へ跳ね返らない", target.transform.position.z > 0.8f, $"看板の奥 {target.transform.position.z:F1}m");
             }
-            await CheckMouseAsync(timeline, view, thrower, ct);
+            await CheckMouseAsync(timeline, view, thrower, karateka, karatekaView, attack, ct);
             timeline.RestoreCommand.Execute(Unit.Default);
 
             // 過去へ

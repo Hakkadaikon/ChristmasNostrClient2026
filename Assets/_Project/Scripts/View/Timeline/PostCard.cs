@@ -36,6 +36,7 @@ public sealed class PostCard : MonoBehaviour
     {
         Post = post;
         IsFlying = false;
+        box.enabled = true;
         rigid.isKinematic = true;
         foreach (var t in (ReadOnlySpan<TextMeshPro>)[author, time, relays, body]) if (t.font != font) t.font = font;
         SetHeight(height);
@@ -122,6 +123,7 @@ public sealed class PostCard : MonoBehaviour
     public void Launch(Knockback knockback, float sideways, Vector3 hitPoint)
     {
         IsFlying = true;
+        box.enabled = false; // 隣の看板に当たって手前へ跳ね返らないように、列を抜けるまでは素通りさせる
         Hovered = false;
         rigid.isKinematic = false;
         rigid.linearVelocity = new Vector3(sideways * 0.35f, knockback.Up, knockback.Forward);
@@ -129,6 +131,9 @@ public sealed class PostCard : MonoBehaviour
         rigid.maxAngularVelocity = 60; // 既定の7では豪速球の回転が頭打ちになる
         rigid.angularVelocity = new Vector3(5f - arm.y * 3f, arm.x * 2.4f, -arm.x * 1.6f) * knockback.Spin;
     }
+
+    /// <summary>看板の列を抜けた。ここからは地面に当たる。</summary>
+    public void LeaveRow() => box.enabled = true;
 
     public void Release()
     {

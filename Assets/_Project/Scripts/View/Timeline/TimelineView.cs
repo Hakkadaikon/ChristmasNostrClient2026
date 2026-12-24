@@ -82,7 +82,9 @@ public sealed class TimelineView : MonoBehaviour
 
     async UniTaskVoid RecycleLaterAsync(PostCard card, CancellationToken ct)
     {
-        await UniTask.Delay(TimeSpan.FromSeconds(3.5), cancellationToken: ct);
+        await UniTask.Delay(TimeSpan.FromSeconds(0.3), cancellationToken: ct);
+        card.LeaveRow();
+        await UniTask.Delay(TimeSpan.FromSeconds(3.2), cancellationToken: ct);
         card.Release();
         pool.Push(card);
     }

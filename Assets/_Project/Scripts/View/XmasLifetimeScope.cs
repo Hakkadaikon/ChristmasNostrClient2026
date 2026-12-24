@@ -44,6 +44,7 @@ public sealed class XmasLifetimeScope : LifetimeScope
         // ViewModel
         builder.Register<SettingsViewModel>(Lifetime.Singleton);
         builder.Register<KaratekaViewModel>(Lifetime.Singleton);
+        builder.Register<AttackViewModel>(Lifetime.Singleton);
         builder.Register<TimelineViewModel>(Lifetime.Singleton);
         builder.Register<RelayStatusViewModel>(Lifetime.Singleton);
         builder.Register<SnowmanGuideViewModel>(Lifetime.Singleton);
