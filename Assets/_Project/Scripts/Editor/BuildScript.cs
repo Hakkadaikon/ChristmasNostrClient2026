@@ -12,7 +12,7 @@ public static class ProjectSetup
 {
     public const string Title = "クリスマス特化型Nostrクライアント2026";
     public const string ExeName = "ChristmasNostrClient2026";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     public static void Apply(ScriptingImplementation backend = ScriptingImplementation.Mono2x)
     {
