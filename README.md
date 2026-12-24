@@ -8,7 +8,7 @@
 |---|---|
 | 看板を左クリック（長押しで連投） | 雪玉を投げて投稿を吹き飛ばす。速い球ほど遠くへ飛ぶ（「投稿を戻す」で復元。リレー上の投稿は消えません） |
 | 看板を右クリック（長押しで連投） | 時速360kmの超豪速球。まわりの看板も揺れる |
-| スペースキー（または画面下のボタン） | 雪玉と空手家を切り替える。空手家にすると、クリックした看板へ跳びかかり、時速400kmの突きで吹き飛ばす（長押しで連続） |
+| スペースキー（または画面下のボタン） | 雪玉 → 空手家 → 酔っぱらい（NI57721 さん）の順に切り替える。空手家は時速400kmの突き、酔っぱらいは日本酒の瓶で、クリックした看板へ跳びかかって吹き飛ばす（長押しで連続） |
 | 看板の上でホイールクリック、または E キー | 長い投稿・閲覧注意の投稿を開閉 |
 | マウスホイール | 過去の投稿へ。いちばん下で、さらに古い投稿を取得 |
 | 雪だるまをクリック | 次の解説へ |
@@ -92,7 +92,7 @@ flowchart TB
         TV["TimelineView / PostCard<br/>SnowballThrower"]
         SM["SnowmanView"]
         HUD["HudView"]
-        KV["KaratekaView"]
+        KV["KaratekaView<br/>DrunkardView"]
         SF["SnowfallView / Sfx"]
     end
 
@@ -124,9 +124,9 @@ flowchart TB
 Scripts/Model      Nostr受信・署名検証・画像取得・設定保存
 Scripts/ViewModel  画面の状態と操作
 Scripts/View       3D表示・入力・HUD。ViewModel を購読する
-Scripts/Editor     空手家モデル・シーン・ビルドの生成、速さの計測
+Scripts/Editor     空手家と酔っぱらいのモデル・シーン・ビルドの生成、速さの計測
 Tests/EditMode     Model / ViewModel のテスト
-Tests/View         メッシュ・空手家の動き・シーン配置のテスト
+Tests/View         メッシュ・空手家と酔っぱらいの動き・シーン配置のテスト
 Tools/Generators   コンパイル時にコードを生成するソースジェネレーター
 Tools/CoreTests    Tests/EditMode を Unity なしで動かすプロジェクト
 .claude/skills     開発・リリースの手順（Claude Code 用。人が読んでも可）
@@ -144,6 +144,7 @@ Tools/CoreTests    Tests/EditMode を Unity なしで動かすプロジェクト
 | [Liberation Sans](https://github.com/liberationfonts/liberation-fonts) | TextMesh Pro 付属の既定フォント。Windows に日本語フォントが無いときの代替 | [SIL OFL 1.1](Assets/TextMesh%20Pro/Fonts/LiberationSans%20-%20OFL.txt) |
 
 胴着、髪、雪だるま、看板、木、効果音などは、このリポジトリのコードで生成しています。
+酔っぱらいのモデルも、NI57721 さんのイラストの寸法をもとにコードで生成し、顔だけイラストから切り出した画像（`ModelSource/NI57721/face.png`）を貼っています。
 
 ### ライブラリ
 

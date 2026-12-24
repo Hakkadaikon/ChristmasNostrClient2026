@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using XmasNostr.View;
+using XmasNostr.View.Drunkard;
 using XmasNostr.View.Karateka;
 using Object = UnityEngine.Object;
 
@@ -180,10 +181,11 @@ public class SceneTests
         Assert.That(checkedCount, Is.GreaterThan(20));
     }
 
-    [Test]
-    public void 空手家が手前にいるとき全身が画面に入る()
+    [TestCase(typeof(KaratekaView))]
+    [TestCase(typeof(DrunkardView))]
+    public void 手前にいるとき全身が画面に入る(Type type)
     {
-        var view = Object.FindAnyObjectByType<KaratekaView>();
+        var view = (SignStriker)Object.FindAnyObjectByType(type);
         var cam = Camera.main;
         cam.aspect = 16f / 9;
         for (var u = 0f; u < view.CourseLength; u += 0.05f)
@@ -236,17 +238,19 @@ public class SceneTests
         Assert.That(versionRight, Is.LessThanOrEqualTo(title.sizeDelta.x), "欄からはみ出さない");
     }
 
-    [Test]
-    public void 空手家が雪だるまや柱にぶつからない()
+    [TestCase(typeof(KaratekaView))]
+    [TestCase(typeof(DrunkardView))]
+    public void 空手家も酔っぱらいも雪だるまや柱にぶつからない(Type type)
     {
-        var view = Object.FindAnyObjectByType<KaratekaView>();
+        var view = (SignStriker)Object.FindAnyObjectByType(type);
+        var margin = 0.3f + (view is DrunkardView ? XmasNostr.ViewModel.DrunkWalk.MaxSide - 0.1f : 0); // 蛇行する分
         var obstacles = new[] { (Object.FindAnyObjectByType<SnowmanView>().transform.position, 0.71f) }
             .Concat(Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude).Where(x => x.name == "Pole").Select(x => (x.position, 0.13f)));
         foreach (var (at, radius) in obstacles)
             for (var u = 0f; u < view.CourseLength; u += 0.02f)
             {
                 var d = view.Evaluate(u) - at;
-                Assert.That(new Vector2(d.x, d.z).magnitude, Is.GreaterThan(radius + 0.3f), $"{at} と {view.Evaluate(u)}");
+                Assert.That(new Vector2(d.x, d.z).magnitude, Is.GreaterThan(radius + margin), $"{at} と {view.Evaluate(u)}");
             }
     }
 }

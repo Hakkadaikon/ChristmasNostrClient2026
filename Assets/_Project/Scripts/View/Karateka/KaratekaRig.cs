@@ -4,7 +4,7 @@ using UnityEngine;
 namespace XmasNostr.View.Karateka;
 
 /// <summary>
-/// 空手家の骨格。全ボーンが「回転なし」の状態で基本姿勢になるよう作ってあるので、
+/// 空手家と酔っぱらいが共に使う骨格。全ボーンが「回転なし」の状態で基本姿勢になるよう作ってあるので、
 /// ボーンの回転 = 基本姿勢からの差分 として扱える。座標はすべてルートのローカル空間（+Z が正面）。
 /// Transform の読み書きは Unity 本体との往復で高くつくので、親子の計算は C# 側で済ませ、
 /// 動くボーンに1回ずつ書き込むだけにする。
@@ -185,8 +185,27 @@ public sealed class KaratekaRig : MonoBehaviour
     public void SetArm(int arm, Vector3 target, Vector3 elbow, Vector3 palm)
     {
         ref readonly var a = ref arms[arm];
-        var shoulder = chestPosition + chestRotation * a.ClavicleOffset + a.ClavicleRotation * a.UpperOffset;
+        var shoulder = Shoulder(a);
         SolveTwoBone(shoulder, target, elbow, a.UpperLength, a.LowerLength, out var joint, out var end);
+        ApplyArm(a, shoulder, joint, end, elbow, (end - joint).normalized, palm);
+    }
+
+    /// <summary>棒を握った手を grip へ。axis は小指側から親指側への棒の向きで、手首を曲げてぴったり合わせる。</summary>
+    /// <param name="depth">手首から棒まで、指先の方向 (x) と手のひらの方向 (y) の距離</param>
+    public void SetGrip(int arm, Vector3 grip, Vector3 elbow, Vector3 axis, Vector2 depth)
+    {
+        ref readonly var a = ref arms[arm];
+        var shoulder = Shoulder(a);
+        SolveTwoBone(shoulder, grip, elbow, a.UpperLength, a.LowerLength, out var joint, out var end);
+        var hand = Vector3.ProjectOnPlane(end - joint, axis).normalized;
+        SolveTwoBone(shoulder, grip - hand * depth.x - a.Side * depth.y * Vector3.Cross(hand, axis), elbow, a.UpperLength, a.LowerLength, out joint, out end);
+        ApplyArm(a, shoulder, joint, end, elbow, hand, a.Side * Vector3.Cross(hand, axis));
+    }
+
+    Vector3 Shoulder(in Arm a) => chestPosition + chestRotation * a.ClavicleOffset + a.ClavicleRotation * a.UpperOffset;
+
+    static void ApplyArm(in Arm a, Vector3 shoulder, Vector3 joint, Vector3 end, Vector3 elbow, Vector3 handDir, Vector3 palm)
+    {
         Vector3 upperDir = (joint - shoulder).normalized, lowerDir = (end - joint).normalized;
         var pole = Vector3.Cross(Vector3.Cross(end - shoulder, elbow), end - shoulder);
 
@@ -194,7 +213,7 @@ public sealed class KaratekaRig : MonoBehaviour
         var towardPalm = Quaternion.LookRotation(lowerDir, palm);
         // 前腕のねじれは手首と半分ずつ分ける
         var lower = Quaternion.Slerp(Quaternion.LookRotation(lowerDir, pole) * a.LowerRestInverse, towardPalm * a.LowerPalmRestInverse, 0.5f);
-        var hand = towardPalm * a.HandRestInverse;
+        var hand = Quaternion.LookRotation(handDir, palm) * a.HandRestInverse;
 
         a.Upper.localRotation = Quaternion.Inverse(a.ClavicleRotation) * upper;
         a.Lower.localRotation = Quaternion.Inverse(upper) * lower;

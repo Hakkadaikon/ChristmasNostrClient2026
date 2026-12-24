@@ -12,7 +12,7 @@ public static class ProjectSetup
 {
     public const string Title = "クリスマス特化型Nostrクライアント2026";
     public const string ExeName = "ChristmasNostrClient2026";
-    public const string Version = "1.2.0";
+    public const string Version = "1.3.0";
 
     public static void Apply(ScriptingImplementation backend = ScriptingImplementation.Mono2x)
     {
@@ -86,10 +86,11 @@ public static class BuildScript
         else throw new BuildFailedException($"{backend} のビルドに失敗しました"); // 例外なら設定を戻してから終わり、バッチ実行では終了コードが 1 になる
     }
 
-    /// <summary>空手家のモデルとシーンの生成からビルドまでを1回の起動で行う。</summary>
+    /// <summary>人物のモデルとシーンの生成からビルドまでを1回の起動で行う。</summary>
     public static void BuildAll()
     {
         Karateka.KaratekaBuilder.Build(); // 既にあっても作り直し、コードの変更を反映する
+        Drunkard.DrunkardBuilder.Build();
         SceneBuilder.Build();
         BuildWindows();
     }

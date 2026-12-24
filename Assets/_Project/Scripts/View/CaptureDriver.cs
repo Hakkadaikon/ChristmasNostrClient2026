@@ -11,6 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 using VContainer;
 using XmasNostr.Model.Nostr;
 using XmasNostr.View.Benchmarks;
+using XmasNostr.View.Drunkard;
 using XmasNostr.View.Karateka;
 using XmasNostr.ViewModel;
 
@@ -31,7 +32,7 @@ public sealed class CaptureDriver : MonoBehaviour
 
     [Inject]
     public void Construct(TimelineViewModel timeline, TimelineView timelineView, SnowballThrower thrower, KaratekaViewModel karateka,
-        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, AttackViewModel attack)
+        KaratekaView karatekaView, DrunkardView drunkard, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, AttackViewModel attack)
     {
         if (OutputDirectory is null) return;
         report = new StreamWriter(Path.Combine(OutputDirectory, "result.txt")) { AutoFlush = true };
@@ -46,8 +47,9 @@ public sealed class CaptureDriver : MonoBehaviour
         };
         // 診断中にマウスが触れても結果が変わらないよう、操作を受け付けない
         thrower.enabled = false;
+        InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; // 窓が後ろに回っても仮想の入力を届ける
         foreach (var events in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude)) events.enabled = false;
-        RunAsync(timeline, timelineView, thrower, karateka, karatekaView, settings, relays, guide, attack, destroyCancellationToken).Forget();
+        RunAsync(timeline, timelineView, thrower, karateka, karatekaView, drunkard, settings, relays, guide, attack, destroyCancellationToken).Forget();
     }
 
     void Check(string title, bool ok, string detail = "")
@@ -74,12 +76,12 @@ public sealed class CaptureDriver : MonoBehaviour
 
     /// <summary>仮想のマウスで、左右の長押しとホイールクリックを確かめる。</summary>
     async UniTask CheckMouseAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, KaratekaViewModel karateka,
-        KaratekaView karatekaView, AttackViewModel attack, CancellationToken ct)
+        KaratekaView karatekaView, DrunkardView drunkard, AttackViewModel attack, CancellationToken ct)
     {
         var (mouse, keyboard) = (InputSystem.AddDevice<Mouse>(), InputSystem.AddDevice<Keyboard>());
         async UniTask HoldAsync(MouseButton? button, float seconds, params Key[] keys)
         {
-            var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(2).First();
+            var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(1).First();
             var state = new MouseState { position = thrower.cam.WorldToScreenPoint(target.transform.position) };
             if (button is { } b) state = state.WithButton(b);
             for (var end = Time.time + seconds; Time.time < end;)
@@ -112,7 +114,7 @@ public sealed class CaptureDriver : MonoBehaviour
             await HoldAsync(null, 0.1f, Key.Space);
             Check("スペースキーで空手家に切り替わる", attack.Mode.CurrentValue is AttackMode.Karate);
             await HoldAsync(null, 0.4f);
-            var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(2).First();
+            var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(1).First();
             var punches = karateka.PunchCount.CurrentValue;
             await HoldAsync(MouseButton.Left, 0.03f);
             for (var end = Time.time + 2; !target.IsFlying && Time.time < end;) await HoldAsync(null, 0.001f);
@@ -131,6 +133,27 @@ public sealed class CaptureDriver : MonoBehaviour
             await HoldAsync(null, 0.3f);
             await ShotAsync("13-punch-rapid", ct);
             await HoldAsync(null, 0.1f, Key.Space);
+            Check("もう一度スペースキーで酔っぱらいに切り替わる", attack.Mode.CurrentValue is AttackMode.Bottle);
+            timeline.RestoreCommand.Execute(Unit.Default);
+            await HoldAsync(null, 0.6f);
+            target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(1).First();
+            punches = karateka.PunchCount.CurrentValue;
+            await HoldAsync(MouseButton.Left, 0.03f);
+            await HoldAsync(null, 0.12f);
+            await ShotAsync("14-bottle-leap", ct);
+            for (var end = Time.time + 2; !target.IsFlying && Time.time < end;) await HoldAsync(null, 0.001f);
+            Check("酔っぱらいが看板まで跳んで瓶で殴る", target.IsFlying && drunkard.Position.y > 0.8f, $"高さ {drunkard.Position.y:F1}m、奥へ {target.rigid.linearVelocity.z:F1} m/秒");
+            await ShotAsync("15-bottle", ct);
+            await HoldAsync(null, 0.12f);
+            await ShotAsync("16-bottle-after", ct);
+            await HoldAsync(null, 1.2f);
+            Check("殴った看板が奥へ飛び去る", target.transform.position.z > 8, $"看板の奥 {target.transform.position.z:F1}m");
+            Check("酔っぱらいが地面に戻る", drunkard.Position.y < 0.05f && drunkard.CanStrike);
+            blown = timeline.BlownCount.CurrentValue;
+            await HoldAsync(MouseButton.Left, 1.5f);
+            strikes = timeline.BlownCount.CurrentValue - blown;
+            Check("長押しで殴り続ける", strikes >= 2, $"1.5秒で {strikes}件");
+            await HoldAsync(null, 0.1f, Key.Space);
             Check("スペースキーで雪玉に戻る", attack.Mode.CurrentValue is AttackMode.Snowball);
             await HoldAsync(null, 0.8f);
         }
@@ -142,7 +165,7 @@ public sealed class CaptureDriver : MonoBehaviour
     }
 
     async UniTaskVoid RunAsync(TimelineViewModel timeline, TimelineView view, SnowballThrower thrower, KaratekaViewModel karateka,
-        KaratekaView karatekaView, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, AttackViewModel attack, CancellationToken ct)
+        KaratekaView karatekaView, DrunkardView drunkard, SettingsViewModel settings, RelayStatusViewModel relays, SnowmanGuideViewModel guide, AttackViewModel attack, CancellationToken ct)
     {
         try
         {
@@ -163,12 +186,13 @@ public sealed class CaptureDriver : MonoBehaviour
             // 突きの速さ
             settings.PunchesPerSecond.Value = 4;
             var start = karateka.PunchCount.CurrentValue;
-            var from = karatekaView.Position;
+            var (from, drunkFrom) = (karatekaView.Position, drunkard.Position);
             var time = Time.time;
             await UniTask.Delay(3000, cancellationToken: ct);
             var rate = (karateka.PunchCount.CurrentValue - start) / (Time.time - time);
             Check("突きの速さ 4本/秒 が反映", Mathf.Abs(rate - 4) < 0.6f, $"実測 {rate:F2}本/秒");
             Check("空手家が移動", (karatekaView.Position - from).magnitude > 0.5f);
+            Check("酔っぱらいが歩く", (drunkard.Position - drunkFrom).magnitude > 0.3f && drunkard.Position.y < 0.05f, $"3秒で {(drunkard.Position - drunkFrom).magnitude:F1}m");
             await ShotAsync("2-karateka", ct);
 
             // 雪玉
@@ -188,7 +212,7 @@ public sealed class CaptureDriver : MonoBehaviour
             var forward = 0f;
             foreach (var (speed, name) in ((float, string)[])[(settings.SnowballSpeed.Min, "7-slow"), (settings.SnowballSpeed.Max, "8-fast"), (Pitch.SuperFast, "9-super")])
             {
-                var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(2).First();
+                var target = view.VisibleCards.OrderByDescending(x => x.Top).Skip(1).First();
                 thrower.Throw(target.transform.position + new Vector3(1.2f, 0.1f, -0.1f), target, target.transform, new Pitch(speed));
                 await WaitAsync(() => target.IsFlying, 3, ct);
                 var launched = target.rigid.linearVelocity.z;
@@ -199,7 +223,7 @@ public sealed class CaptureDriver : MonoBehaviour
                 await UniTask.Delay(600, cancellationToken: ct);
                 Check("　手前へ跳ね返らない", target.transform.position.z > 0.8f, $"看板の奥 {target.transform.position.z:F1}m");
             }
-            await CheckMouseAsync(timeline, view, thrower, karateka, karatekaView, attack, ct);
+            await CheckMouseAsync(timeline, view, thrower, karateka, karatekaView, drunkard, attack, ct);
             timeline.RestoreCommand.Execute(Unit.Default);
 
             // 過去へ

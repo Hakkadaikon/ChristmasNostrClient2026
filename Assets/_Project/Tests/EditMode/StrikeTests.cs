@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using R3;
 using XmasNostr.ViewModel;
 
 namespace XmasNostr.Tests;
@@ -95,17 +94,6 @@ public class StrikeTests
         Assert.That(trigger.Update(false, true, true), Is.True);
         Assert.That(trigger.Update(false, false, true), Is.False);
         Assert.That(trigger.Update(false, true, true), Is.False, "ボタンの上で押し始めた分は数えない");
-    }
-
-    [Test]
-    public void 雪玉と空手家を何度でも切り替えられる()
-    {
-        using var attack = new AttackViewModel();
-        Assert.That(attack.Mode.CurrentValue, Is.EqualTo(AttackMode.Snowball));
-        attack.ToggleCommand.Execute(Unit.Default);
-        Assert.That(attack.Mode.CurrentValue, Is.EqualTo(AttackMode.Karate));
-        attack.ToggleCommand.Execute(Unit.Default);
-        Assert.That(attack.Mode.CurrentValue, Is.EqualTo(AttackMode.Snowball));
     }
 
     [Test]

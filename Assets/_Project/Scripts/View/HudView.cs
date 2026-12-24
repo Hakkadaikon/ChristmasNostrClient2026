@@ -55,7 +55,8 @@ public sealed class HudView : MonoBehaviour
 
         attack.Mode.Subscribe(x => modeLabel.text = x switch
         {
-            AttackMode.Karate => "空手家のパンチ　<size=70%>スペースキーで雪玉へ</size>",
+            AttackMode.Karate => "空手家のパンチ　<size=70%>スペースキーで酔っぱらいへ</size>",
+            AttackMode.Bottle => "NI57721の酒瓶　<size=70%>スペースキーで雪玉へ</size>",
             _ => "雪玉　<size=70%>スペースキーで空手家へ</size>",
         }).AddTo(this);
         OnClick(modeButton, () => attack.ToggleCommand.Execute(Unit.Default));

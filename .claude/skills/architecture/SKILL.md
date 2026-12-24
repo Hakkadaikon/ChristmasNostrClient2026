@@ -61,7 +61,7 @@ View に条件分岐や計算が増えたら、ViewModel の純粋なクラス�
 
 | もの | 作り方 |
 |---|---|
-| `Scenes/Main.unity`、`Generated/` | `SceneBuilder` / `KaratekaBuilder` |
+| `Scenes/Main.unity`、`Generated/` | `SceneBuilder` / `KaratekaBuilder` / `DrunkardBuilder` |
 | `Assets/Plugins/NuGet` | `Tools/NuGet/restore-nuget.ps1` |
 | `Assets/Plugins/Generators` | `Tools/Generators/build-generators.ps1` |
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -10,8 +11,10 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using XmasNostr.Editor.Drunkard;
 using XmasNostr.Editor.Karateka;
 using XmasNostr.View;
+using XmasNostr.View.Drunkard;
 using XmasNostr.View.Karateka;
 using Object = UnityEngine.Object;
 
@@ -38,6 +41,8 @@ public static class SceneBuilder
         CreateMaterials();
         var karatekaPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(KaratekaBuilder.PrefabPath);
         if (karatekaPrefab == null) karatekaPrefab = KaratekaBuilder.Build();
+        var drunkardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DrunkardBuilder.PrefabPath);
+        if (drunkardPrefab == null) drunkardPrefab = DrunkardBuilder.Build();
         var cardPrefab = BuildCardPrefab();
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
@@ -48,6 +53,7 @@ public static class SceneBuilder
         BuildTimeline(cardPrefab);
         BuildSnowman();
         BuildKarateka(karatekaPrefab, cam);
+        BuildDrunkard(drunkardPrefab, cam);
         BuildSnowfall(cam.transform);
         BuildThrower(cam);
         BuildHud();
@@ -575,26 +581,41 @@ public static class SceneBuilder
         view.speech.lineSpacing = 6;
     }
 
-    // ---- 空手家 ----
+    // ---- 空手家と酔っぱらい ----
 
     static void BuildKarateka(GameObject prefab, Camera cam)
     {
-        var root = new GameObject("Karateka");
-        var view = root.AddComponent<KaratekaView>();
+        var view = BuildStriker<KaratekaView>("Karateka", prefab, cam, 1.1f, 1.7f);
+        view.course = [new(-6.5f, 0, -0.4f), new(-4.0f, 0, -1.15f), new(-0.8f, 0, -1.3f), new(2.2f, 0, -1.2f), new(5.2f, 0, -1.2f), new(6.8f, 0, 0.5f), new(4.6f, 0, 2.2f), new(0.6f, 0, 1.9f), new(-3.4f, 0, 2.2f), new(-6.9f, 0, 1.2f)];
+    }
+
+    static void BuildDrunkard(GameObject prefab, Camera cam)
+    {
+        var view = BuildStriker<DrunkardView>("Drunkard", prefab, cam, 1.08f, 1.6f);
+        // 空手家より看板に近い道を通り、抜かれるときにぶつからないようにする
+        view.course = [new(-6.5f, 0, 0.2f), new(-4.7f, 0, -1.0f), new(-0.8f, 0, -0.95f), new(2.0f, 0, -1.0f), new(4.6f, 0, -1.25f), new(6.3f, 0, 0.6f), new(4.6f, 0, 2.9f), new(0.6f, 0, 2.7f), new(-3.4f, 0, 2.9f), new(-6.4f, 0, 1.8f)];
+        view.bottle = view.rig.transform.GetComponentsInChildren<Transform>().First(x => x.name == "Bottle");
+        view.lips = DrunkardBuilder.Lips;
+    }
+
+    static T BuildStriker<T>(string name, GameObject prefab, Camera cam, float scale, float height) where T : SignStriker
+    {
+        var root = new GameObject(name);
+        var view = root.AddComponent<T>();
         var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
         model.name = "Model";
-        model.transform.localScale = Vector3.one * 1.1f;
+        model.transform.localScale = Vector3.one * scale;
         model.transform.position = new Vector3(0, 0, -3);
         model.transform.rotation = Quaternion.Euler(0, 180, 0);
         var col = model.AddComponent<CapsuleCollider>();
-        col.center = new Vector3(0, 0.85f, 0); col.height = 1.7f; col.radius = 0.32f;
+        col.center = new Vector3(0, height / 2, 0); col.height = height; col.radius = 0.32f;
         view.rig = model.GetComponent<KaratekaRig>();
         view.cam = cam;
-        view.course = [new(-6.5f, 0, -0.4f), new(-4.0f, 0, -1.15f), new(-0.8f, 0, -1.3f), new(2.2f, 0, -1.2f), new(5.2f, 0, -1.2f), new(6.8f, 0, 0.5f), new(4.6f, 0, 2.2f), new(0.6f, 0, 1.9f), new(-3.4f, 0, 2.2f), new(-6.9f, 0, 1.2f)];
-        view.counter = Text3D("Counter", root.transform, 3.4f, new Color(1f, 0.86f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(4, 0.6f));
-        view.counter.fontStyle = FontStyles.Bold;
+        view.label = Text3D("Counter", root.transform, 3.4f, new Color(1f, 0.86f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(4, 0.6f));
+        view.label.fontStyle = FontStyles.Bold;
         view.footSnow = Puff("FootSnow", root.transform, 0.9f, 0.10f, 0.5f, 1.0f);
-        view.fistAir = Puff("FistAir", root.transform, 2.6f, 0.07f, 0.28f, 0);
+        view.hitAir = Puff("HitAir", root.transform, 2.6f, 0.07f, 0.28f, 0);
+        return view;
     }
 
     static ParticleSystem Puff(string name, Transform parent, float speed, float size, float life, float gravity)

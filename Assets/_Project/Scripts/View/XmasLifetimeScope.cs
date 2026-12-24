@@ -7,6 +7,7 @@ using VContainer;
 using VContainer.Unity;
 using XmasNostr.Model.Nostr;
 using XmasNostr.Model.Settings;
+using XmasNostr.View.Drunkard;
 using XmasNostr.View.Karateka;
 using XmasNostr.ViewModel;
 using ZLogger;
@@ -55,6 +56,7 @@ public sealed class XmasLifetimeScope : LifetimeScope
         builder.RegisterComponentInHierarchy<TimelineView>();
         builder.RegisterComponentInHierarchy<SnowballThrower>();
         builder.RegisterComponentInHierarchy<KaratekaView>();
+        builder.RegisterComponentInHierarchy<DrunkardView>();
         builder.RegisterComponentInHierarchy<SnowmanView>();
         builder.RegisterComponentInHierarchy<SnowfallView>();
         builder.RegisterComponentInHierarchy<HudView>();

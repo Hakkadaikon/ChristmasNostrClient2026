@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File Tools\unity-ci.ps1 -Step check    # 実
 - 画面に関わる変更は、`TestResults/check/*.png` を実際に見て確かめる。
 - 画面の機能を足したら、`CaptureDriver` にも確認項目を足す。
 - `SceneBuilder.cs` を変えたら、シーンを作り直して差分ごとコミットする: `unity-ci.ps1 -Step scene`
-- 空手家のモデルを変えたら、メニュー Tools > クリスマスNostr から作り直す。
+- 空手家や酔っぱらいのモデルを変えたら、メニュー Tools > クリスマスNostr から作り直す。
 
 ## C# の書き方
 
