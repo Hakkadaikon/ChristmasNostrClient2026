@@ -10,8 +10,8 @@
                              }
                          ],
     "dependencies":  {
-                         "com.cysharp.messagepipe":  "2.0.0",
-                         "com.cysharp.messagepipe.vcontainer":  "2.0.0",
+                         "com.cysharp.messagepipe":  "2.1.0",
+                         "com.cysharp.messagepipe.vcontainer":  "2.1.0",
                          "com.cysharp.r3":  "1.3.1",
                          "com.cysharp.unitask":  "2.5.12",
                          "com.cysharp.zlogger":  "2.6.2",
